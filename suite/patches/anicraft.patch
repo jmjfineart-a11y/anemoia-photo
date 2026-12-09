@@ -1,0 +1,327 @@
+diff --git a/crates/cli/src/control.rs b/crates/cli/src/control.rs
+index 29ad7b4..7139cb6 100644
+--- a/crates/cli/src/control.rs
++++ b/crates/cli/src/control.rs
+@@ -57,7 +57,7 @@ pub fn settings_dir() -> Option<PathBuf> {
+     if cfg!(windows) {
+         env("APPDATA").map(|p| p.join("AniCraft"))
+     } else if cfg!(target_os = "macos") {
+-        env("HOME").map(|p| p.join("Library").join("Application Support").join("AniCraft"))
++        env("HOME").map(|p| p.join("Library").join("Application Support").join("Anemoia Animate"))
+     } else {
+         env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config"))).map(|p| p.join("anicraft"))
+     }
+diff --git a/packaging/macos/Info.plist.in b/packaging/macos/Info.plist.in
+index 745230a..5f30b66 100644
+--- a/packaging/macos/Info.plist.in
++++ b/packaging/macos/Info.plist.in
+@@ -7,13 +7,13 @@
+   <key>CFBundleDevelopmentRegion</key>
+   <string>en</string>
+   <key>CFBundleDisplayName</key>
+-  <string>AniCraft</string>
++  <string>Anemoia Animate</string>
+   <key>CFBundleName</key>
+-  <string>AniCraft</string>
++  <string>Anemoia Animate</string>
+   <key>CFBundleExecutable</key>
+   <string>AniCraft</string>
+   <key>CFBundleIdentifier</key>
+-  <string>ai.storyteller.anicraft</string>
++  <string>me.jonathanmjames.anemoia.ani</string>
+   <key>CFBundleInfoDictionaryVersion</key>
+   <string>6.0</string>
+   <key>CFBundlePackageType</key>
+diff --git a/packaging/macos/package.sh b/packaging/macos/package.sh
+index 46a17a5..af5732a 100755
+--- a/packaging/macos/package.sh
++++ b/packaging/macos/package.sh
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env bash
+ # Build, sign and (optionally) notarize the macOS release artifacts:
+ #
+-#   $DIST/anicraft-<version>-macos-<arch>.dmg          AniCraft.app on a drag-to-Applications DMG
+-#   $DIST/anicraft-cli-<version>-macos-<arch>.zip      the headless CLI
++#   $DIST/anemoia-animate-<version>-macos-<arch>.dmg          Anemoia Animate.app on a drag-to-Applications DMG
++#   $DIST/anemoia-animate-cli-<version>-macos-<arch>.zip      the headless CLI
+ #
+ # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+ #
+@@ -39,9 +39,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
+ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+ SHORT_VERSION="${VERSION%%-*}"
+ WORK="$CARGO_TARGET_DIR/macos-package"
+-APP="$WORK/AniCraft.app"
+-DMG="$DIST/anicraft-$VERSION-macos-$ARCH.dmg"
+-CLI_ZIP="$DIST/anicraft-cli-$VERSION-macos-$ARCH.zip"
++APP="$WORK/Anemoia Animate.app"
++DMG="$DIST/anemoia-animate-$VERSION-macos-$ARCH.dmg"
++CLI_ZIP="$DIST/anemoia-animate-cli-$VERSION-macos-$ARCH.zip"
+ 
+ NOTARIZE=0
+ if [[ "$IDENTITY" = "-" ]]; then
+@@ -115,7 +115,7 @@ staple() {
+   done
+ }
+ 
+-# ---- AniCraft.app ----------------------------------------------------------------------------
++# ---- Anemoia Animate.app ----------------------------------------------------------------------------
+ echo "==> assembling $APP"
+ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+ # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+@@ -145,7 +145,7 @@ printf 'APPL????' >"$APP/Contents/PkgInfo"
+ 
+ # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
+ # The bundled CLI is nested executable code; sign it before sealing the app bundle.
+-sign --options runtime --identifier ai.storyteller.anicraft-cli "$APP/Contents/MacOS/anicraft-cli"
++sign --options runtime --identifier me.jonathanmjames.anemoia.ani.cli "$APP/Contents/MacOS/anicraft-cli"
+ sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/AniCraft"
+ sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
+ codesign --verify --strict --deep --verbose=2 "$APP"
+@@ -161,7 +161,7 @@ fi
+ echo "==> building $DMG"
+ STAGE="$WORK/dmg"
+ mkdir -p "$STAGE"
+-ditto "$APP" "$STAGE/AniCraft.app"
++ditto "$APP" "$STAGE/Anemoia Animate.app"
+ ln -s /Applications "$STAGE/Applications"
+ # Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
+ mkdir -p "$STAGE/.background"
+@@ -171,7 +171,7 @@ rm -f "$DMG" "$WORK/raw.dmg"
+ # makehybrid + convert builds the image without attaching a device, unlike `create -srcfolder`,
+ # which is flaky on CI runners ("Resource busy") and hangs in sandboxed sessions.
+ # The volume name has no version: .DS_Store finds the background through an alias that includes it.
+-hdiutil makehybrid -hfs -hfs-volume-name "AniCraft" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
++hdiutil makehybrid -hfs -hfs-volume-name "Anemoia Animate" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
+ hdiutil convert "$WORK/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
+ rm -f "$WORK/raw.dmg"
+ sign "$DMG"
+@@ -190,7 +190,7 @@ cp "$WORK/bin/anicraft-cli" "$CLI_DIR/"
+ copy_docs "$CLI_DIR"
+ # Same Developer ID and hardened runtime as the app, with an explicit reverse-DNS identifier
+ # (codesign would otherwise use the bare file name).
+-sign --options runtime --identifier ai.storyteller.anicraft-cli "$CLI_DIR/anicraft-cli"
++sign --options runtime --identifier me.jonathanmjames.anemoia.ani.cli "$CLI_DIR/anicraft-cli"
+ codesign --verify --strict --verbose=2 "$CLI_DIR/anicraft-cli"
+ rm -f "$CLI_ZIP"
+ ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
+diff --git a/src/platform.rs b/src/platform.rs
+index 864a625..2d67aa5 100644
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -379,7 +379,7 @@ pub fn data_home() -> Option<PathBuf> {
+ }
+ 
+ /// The user's settings folder on `os`, from the environment `env`: %APPDATA%\AniCraft,
+-/// ~/Library/Application Support/AniCraft, or $XDG_CONFIG_HOME/anicraft (default
++/// ~/Library/Application Support/Anemoia Animate, or $XDG_CONFIG_HOME/anicraft (default
+ /// ~/.config/anicraft). A portable copy's data folder (`portable`) wins over all of them.
+ pub fn config_dir_for(os: Os, portable: Option<&Path>, env: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+     if let Some(p) = portable {
+@@ -387,7 +387,7 @@ pub fn config_dir_for(os: Os, portable: Option<&Path>, env: &dyn Fn(&str) -> Opt
+     }
+     match os {
+         Os::Windows => env("APPDATA").map(|p| p.join("AniCraft")),
+-        Os::Mac => env("HOME").map(|p| p.join("Library").join("Application Support").join("AniCraft")), // i18n-exempt: folder names
++        Os::Mac => env("HOME").map(|p| p.join("Library").join("Application Support").join("Anemoia Animate")), // i18n-exempt: folder names
+         // A web page has no folders: settings go to browser storage (`load_settings`).
+         Os::Web => None,
+         Os::Linux | Os::Other => env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config"))).map(|p| p.join("anicraft")),
+@@ -522,12 +522,12 @@ pub fn guide_dir() -> PathBuf {
+         Some(data) => Some(data.join("Cache")), // i18n-exempt: a folder name
+         None => match OS {
+             Os::Windows => env("LOCALAPPDATA").map(|p| p.join("AniCraft")),
+-            Os::Mac => env("HOME").map(|p| p.join("Library").join("Caches").join("AniCraft")), // i18n-exempt: folder names
++            Os::Mac => env("HOME").map(|p| p.join("Library").join("Caches").join("Anemoia Animate")), // i18n-exempt: folder names
+             Os::Web => None,
+             Os::Linux | Os::Other => env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache"))).map(|p| p.join("anicraft")),
+         },
+     };
+-    cache.unwrap_or_else(|| std::env::temp_dir().join("AniCraft")).join(format!("guide-{}", env!("CARGO_PKG_VERSION"))) // i18n-exempt: a folder name
++    cache.unwrap_or_else(|| std::env::temp_dir().join(if cfg!(target_os = "macos") { "Anemoia Animate" } else { "AniCraft" })).join(format!("guide-{}", env!("CARGO_PKG_VERSION"))) // i18n-exempt: a folder name
+ }
+ 
+ /// Help › User Guide (ADR 0069): the book bundled in the app, written to [`guide_dir`] and
+@@ -698,7 +698,7 @@ pub fn plugins_dir() -> Option<PathBuf> {
+ 
+ /// The app id, one value everywhere (ADR 0026): the window's Wayland app_id and X11 class, the
+ /// Linux desktop entry, AppStream and MIME package names, the Flatpak id and the macOS bundle id.
+-pub const APP_ID: &str = "ai.storyteller.anicraft";
++pub const APP_ID: &str = if cfg!(target_os = "macos") { "me.jonathanmjames.anemoia.ani" } else { "ai.storyteller.anicraft" };
+ 
+ /// The Nightly window identity: the Wayland app_id / X11 class and the Windows AUMID
+ /// (`src/process_identity.rs`), so docks, taskbars and window rules keep Nightly apart from
+@@ -752,8 +752,8 @@ pub fn app_id() -> &'static str {
+ /// translated (the channel is said in text, never only in the art).
+ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+     match identity {
+-        LaunchIdentity::Stable => tr_noop!("AniCraft"),
+-        LaunchIdentity::NightlyV1 => tr_noop!("AniCraft Nightly"),
++        LaunchIdentity::Stable => tr_noop!("Anemoia Animate"),
++        LaunchIdentity::NightlyV1 => tr_noop!("Anemoia Animate Nightly"),
+     }
+ }
+ 
+@@ -1360,8 +1360,8 @@ fn the_nightly_package_and_window_identities_are_distinct_and_leave_stable_alone
+         assert_ne!(APP_ID_NIGHTLY_PACKAGE, APP_ID_NIGHTLY);
+         assert!(APP_ID_NIGHTLY_PACKAGE.starts_with(APP_ID));
+         // The names differ too, so a window title or About pane always says the channel.
+-        assert_eq!(name_for(LaunchIdentity::Stable), "AniCraft");
+-        assert_eq!(name_for(LaunchIdentity::NightlyV1), "AniCraft Nightly");
++        assert_eq!(name_for(LaunchIdentity::Stable), "Anemoia Animate");
++        assert_eq!(name_for(LaunchIdentity::NightlyV1), "Anemoia Animate Nightly");
+         // And the Nightly tiles are different art from stable's.
+         assert_ne!(icon_png(LaunchIdentity::NightlyV1, false), icon_png(LaunchIdentity::Stable, false));
+         assert_ne!(icon_png(LaunchIdentity::NightlyV1, true), icon_png(LaunchIdentity::Stable, true));
+@@ -1379,7 +1379,7 @@ fn nothing_selects_a_profile_unless_main_does() {
+         assert_eq!(identity(), LaunchIdentity::Stable);
+         assert!(stable_services_allowed());
+         assert_eq!(app_id(), APP_ID);
+-        assert_eq!(name(), "AniCraft");
++        assert_eq!(name(), "Anemoia Animate");
+     }
+ }
+ 
+@@ -1593,7 +1593,7 @@ fn portable_data_wins_over_every_settings_folder_and_unwritable_falls_back() {
+             _ => None,
+         };
+         assert_eq!(config_dir_for(Os::Windows, None, &env), Some(PathBuf::from("C:/Users/ana/AppData/Roaming/AniCraft")));
+-        assert_eq!(config_dir_for(Os::Mac, None, &env), Some(PathBuf::from("/home/ana/Library/Application Support/AniCraft")));
++        assert_eq!(config_dir_for(Os::Mac, None, &env), Some(PathBuf::from("/home/ana/Library/Application Support/Anemoia Animate")));
+         assert_eq!(config_dir_for(Os::Linux, None, &env), Some(PathBuf::from("/home/ana/.config/anicraft")));
+         assert_eq!(config_dir_for(Os::Web, None, &env), None);
+         let data = Path::new("D:/Tools/AniCraft/data");
+diff --git a/src/theme.rs b/src/theme.rs
+index 822eb24..a93d1fe 100644
+--- a/src/theme.rs
++++ b/src/theme.rs
+@@ -135,10 +135,10 @@ pub struct Tokens {
+ 
+ /// The graphite look (ADR 0008), the default.
+ pub const GRAPHITE: Tokens = Tokens {
+-    chrome: Color32::from_rgb(0x13, 0x13, 0x16),
+-    panel: Color32::from_rgb(0x1b, 0x1b, 0x1f),
+-    panel_alt: Color32::from_rgb(0x22, 0x22, 0x27),
+-    header: Color32::from_rgb(0x2c, 0x2c, 0x32),
++    chrome: Color32::from_rgb(0x22, 0x26, 0x28),
++    panel: Color32::from_rgb(0x2b, 0x30, 0x32),
++    panel_alt: Color32::from_rgb(0x34, 0x3a, 0x3c),
++    header: Color32::from_rgb(0x33, 0x39, 0x3b),
+     hover: Color32::from_rgb(0x3a, 0x3a, 0x42),
+     active: Color32::from_rgb(0x4a, 0x4a, 0x53),
+     on_active: Color32::WHITE,
+@@ -147,17 +147,17 @@ pub struct Tokens {
+     icon_accent: Color32::TRANSPARENT,
+     field: Color32::from_rgb(0x0e, 0x0e, 0x11),
+     border: Color32::from_rgb(0x36, 0x36, 0x3e),
+-    control_edge: Color32::from_rgb(0x78, 0x78, 0x82),
++    control_edge: Color32::from_rgb(0x85, 0x85, 0x8f),
+     separator: Color32::from_rgb(0x26, 0x26, 0x2c),
+     text: Color32::from_rgb(0xee, 0xee, 0xf0),
+     text_dim: Color32::from_rgb(0xb0, 0xb0, 0xb8),
+     // ≥ 4.5:1 on every surface up to `header`, so even hints stay readable.
+-    text_faint: Color32::from_rgb(0x98, 0x98, 0xa2),
+-    accent: Color32::from_rgb(0x2e, 0x66, 0xf0),
+-    accent_end: Color32::from_rgb(0x2e, 0x66, 0xf0),
+-    accent_dim: Color32::from_rgb(0x1f, 0x35, 0x70),
+-    accent_text: Color32::from_rgb(0x6f, 0x97, 0xff),
+-    on_fill: Color32::WHITE,
++    text_faint: Color32::from_rgb(0xa5, 0xa5, 0xad),
++    accent: Color32::from_rgb(0xa1, 0xe2, 0xe0),
++    accent_end: Color32::from_rgb(0xa1, 0xe2, 0xe0),
++    accent_dim: Color32::from_rgb(0x32, 0x53, 0x55),
++    accent_text: Color32::from_rgb(0xa1, 0xe2, 0xe0),
++    on_fill: Color32::from_rgb(0x22, 0x26, 0x28),
+     ink: Color32::from_rgb(0x0e, 0x0e, 0x10),
+     pasteboard: Color32::from_rgb(0x2a, 0x2a, 0x30),
+     stage_shadow: Color32::from_black_alpha(150),
+@@ -165,13 +165,13 @@ pub struct Tokens {
+     span_empty: Color32::from_rgb(0x2e, 0x2e, 0x35),
+     row_active: Color32::from_rgb(0x24, 0x27, 0x33),
+     tween: Color32::from_rgb(0x8a, 0x5c, 0xff),
+-    tween_shape: Color32::from_rgb(0xf2, 0xa1, 0x3b),
++    tween_shape: Color32::from_rgb(0xf3, 0xa3, 0x3a),
+     tween_motion: Color32::from_rgb(0x4c, 0xb8, 0xf5),
+     waveform: Color32::from_rgb(0x7c, 0xc4, 0xff),
+     tween_line: Color32::from_rgb(0x0e, 0x0e, 0x10),
+     playhead: Color32::from_rgb(0xff, 0x4d, 0x3d),
+-    selection: Color32::from_rgb(0x2e, 0x66, 0xf0),
+-    danger: Color32::from_rgb(0xd8, 0x34, 0x2a),
++    selection: Color32::from_rgb(0x23, 0x69, 0x6a),
++    danger: Color32::from_rgb(0xf1, 0x6c, 0x60),
+     error: Color32::from_rgb(0xff, 0x6e, 0x60),
+     ok: Color32::from_rgb(0x5f, 0xe0, 0x9a),
+     hint_unplaced: Color32::from_rgb(0xff, 0x5c, 0x8a),
+@@ -290,10 +290,10 @@ const fn rgb(hex: u32) -> Color32 {
+     text: rgb(0x17171b),
+     text_dim: rgb(0x44444d),
+     text_faint: rgb(0x5c5c66),
+-    accent: rgb(0x2457e0),
+-    accent_end: rgb(0x2457e0),
+-    accent_dim: rgb(0xd3dffb),
+-    accent_text: rgb(0x1d4ccc),
++    accent: rgb(0x23696a),
++    accent_end: rgb(0x23696a),
++    accent_dim: rgb(0xd6f1ee),
++    accent_text: rgb(0x185455),
+     on_fill: rgb(0xffffff),
+     ink: rgb(0x101014),
+     pasteboard: rgb(0xd2d2d9),
+@@ -307,7 +307,7 @@ const fn rgb(hex: u32) -> Color32 {
+     waveform: rgb(0x1a5ca8),
+     tween_line: rgb(0x101014),
+     playhead: rgb(0xe8463a),
+-    selection: rgb(0x2457e0),
++    selection: rgb(0x23696a),
+     danger: rgb(0xc42e26),
+     error: rgb(0xb8261c),
+     ok: rgb(0x126e3e),
+diff --git a/src/updates.rs b/src/updates.rs
+index 60528c6..50c55ff 100644
+--- a/src/updates.rs
++++ b/src/updates.rs
+@@ -7,8 +7,16 @@
+ pub const APP: App = App::new("anicraft", "AniCraft", "Animation", "storytold/anicraft");
+ const VERSION: &str = env!("CARGO_PKG_VERSION");
+ 
++/// Mac builds use Anemoia's bundle identity and cannot use Craft's release channel.
++fn upstream_updates_allowed() -> bool {
++    cfg!(any(test, not(target_os = "macos")))
++}
++
+ /// A pinned, nightly, or unknown launcher choice must never be replaced by a stable update.
+ fn stable_choice() -> Result<(), String> {
++    if !upstream_updates_allowed() {
++        return Err("Anemoia builds do not install Craft updates.".into());
++    }
+     // The Nightly build's version is the Launcher's alone (`docs/nightly-release-preparation.md`),
+     // so its own updates are off whatever the pins say: it never reads the shared pins store.
+     if !crate::platform::stable_services_allowed() {
+@@ -60,7 +68,7 @@ pub struct Updates {
+ impl Updates {
+     /// Read the previous update result when the first desktop frame can show it.
+     pub fn startup(&mut self) {
+-        self.read_outcome_requested = true;
++        self.read_outcome_requested = upstream_updates_allowed();
+     }
+ 
+     /// Queue a check from the command-line panel selector.
+@@ -105,6 +113,9 @@ fn check_using(&mut self, ctx: &egui::Context, check: impl FnOnce() -> (Result<O
+         }
+     }
+     fn install(&mut self, ctx: &egui::Context, release: Release) {
++        if !upstream_updates_allowed() {
++            return;
++        }
+         self.install_using(ctx, move || {
+             let install = self_update::current(&APP)
+                 .ok_or(tr!("This installation is managed externally. Update it with its package manager or open Releases."))?;
+@@ -276,7 +287,7 @@ pub fn finish(&mut self) {
+ 
+ /// Runs the Windows installation helper before opening a normal application window.
+ pub fn finish_helper() -> Option<Result<(), String>> {
+-    self_update::finish(&APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
++    upstream_updates_allowed().then(|| self_update::finish(&APP, &std::env::args_os().skip(1).collect::<Vec<_>>())).flatten()
+ }
+ 
+ #[cfg(test)]

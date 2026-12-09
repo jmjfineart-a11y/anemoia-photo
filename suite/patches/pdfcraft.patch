@@ -1,0 +1,376 @@
+diff --git a/apps/pdfcraft/src/main.rs b/apps/pdfcraft/src/main.rs
+index 24becc3..63a643b 100644
+--- a/apps/pdfcraft/src/main.rs
++++ b/apps/pdfcraft/src/main.rs
+@@ -61,7 +61,7 @@ mod window_placement;
+ mod windows_manifest;
+ 
+ /// Freedesktop app id: the `.desktop` file name and the hicolor icon name.
+-const APP_ID: &str = "ai.storyteller.pdfcraft";
++const APP_ID: &str = if cfg!(target_os = "macos") { "me.jonathanmjames.anemoia.pdf" } else { "ai.storyteller.pdfcraft" };
+ const NIGHTLY_APP_ID: &str = "ai.storyteller.pdfcraft.nightly";
+ 
+ /// The app icon (assets/app-icon/README.md). macOS gets the version on Apple's icon grid, with a
+@@ -85,7 +85,7 @@ fn app_id() -> &'static str {
+ }
+ 
+ fn app_title() -> &'static str {
+-    if is_nightly() { "PdfCraft Nightly" } else { "PdfCraft" }
++    if is_nightly() { "Anemoia PDF Nightly" } else { "Anemoia PDF" }
+ }
+ 
+ fn app_icon_png() -> &'static [u8] {
+@@ -119,7 +119,7 @@ fn report_launch_profile_error(error: &str) {
+             return;
+         }
+         let _ = rfd::MessageDialog::new()
+-            .set_title("PdfCraft Nightly")
++            .set_title("Anemoia PDF Nightly")
+             .set_description(error)
+             .set_level(rfd::MessageLevel::Error)
+             .set_buttons(rfd::MessageButtons::Ok)
+@@ -202,7 +202,7 @@ fn portable() -> bool {
+ /// folder is left alone when the new one already exists or the move fails. A portable copy leaves
+ /// the per-user folders alone.
+ fn migrate_legacy_folders() {
+-    if is_nightly() || portable() {
++    if cfg!(target_os = "macos") || is_nightly() || portable() {
+         return;
+     }
+     let mut moves = vec![(eframe::storage_dir("PrintCraft"), eframe::storage_dir("PdfCraft"))];
+@@ -320,7 +320,7 @@ fn main() -> eframe::Result {
+     // Records logged until now are written to it first.
+     let data_dir = if let Some(root) = launch_profile::current().root() {
+         Some(root.to_path_buf())
+-    } else if portable() {
++    } else if cfg!(target_os = "macos") || portable() {
+         settings_dir()
+     } else {
+         eframe::storage_dir("PdfCraft")
+@@ -1083,7 +1083,7 @@ mod nightly_bootstrap_tests {
+     fn stable_defaults_and_nightly_version_line() {
+         assert!(!is_nightly());
+         assert_eq!(app_id(), APP_ID);
+-        assert_eq!(app_title(), "PdfCraft");
++        assert_eq!(app_title(), "Anemoia PDF");
+         assert_eq!(app_icon_png(), APP_ICON_PNG);
+         assert!(!built_version().is_empty());
+         assert_eq!(nightly_version_line(), format!("PdfCraft {} (nightly-v1)", built_version()));
+diff --git a/crates/ui-egui/src/app.rs b/crates/ui-egui/src/app.rs
+index d5ff9df..80aba13 100644
+--- a/crates/ui-egui/src/app.rs
++++ b/crates/ui-egui/src/app.rs
+@@ -20,10 +20,65 @@ use craft::platform::autosave::Autosave;
+ use craft::platform::autosave::RecoveryStore;
+ use craft::platform::clipboard::Clipboard;
+ use craft::platform::open::FileIntake;
++use craft::theme::{ColorToken as ThemeColor, Rgba, ThemeDef, ThemeId};
+ use craft::ui::runtime::env::{RootEnv, Scale};
+ #[cfg(not(target_arch = "wasm32"))]
+ use craft::ui::shell::embed;
+ 
++/// Reuse the native framework's Graphite geometry and validation while replacing
++/// app chrome colours. The document page and its annotation colours are separate.
++fn anemoia_theme() -> Option<&'static Arc<ThemeDef>> {
++    static THEME: std::sync::OnceLock<Option<Arc<ThemeDef>>> = std::sync::OnceLock::new();
++    THEME
++        .get_or_init(|| {
++            let mut theme = craft::theme::builtins().iter().find(|theme| theme.id.as_str() == "craft.graphite")?.clone();
++            theme.id = ThemeId::parse("anemoia.pdf").ok()?;
++            theme.name = "Anemoia".to_string();
++            let charcoal = Rgba::rgb(0x22, 0x26, 0x28);
++            let teal = Rgba::rgb(0xa1, 0xe2, 0xe0);
++            let teal_ink = Rgba::rgb(0x23, 0x69, 0x6a);
++            theme.seeds.neutral = charcoal;
++            theme.seeds.accent = teal;
++            theme.seeds.status.warn = Rgba::rgb(0xf3, 0xa3, 0x3a);
++            theme.pins.light.colors.extend([
++                (ThemeColor::AccentSolid, teal_ink),
++                (ThemeColor::LineFocus, teal_ink),
++                (ThemeColor::StateSelected, Rgba::rgb(0xd6, 0xf1, 0xee)),
++            ]);
++            theme.pins.dark.colors.extend([
++                (ThemeColor::AccentSolid, teal),
++                (ThemeColor::LineFocus, teal),
++                (ThemeColor::StateSelected, Rgba::rgb(0x29, 0x4a, 0x4d)),
++                (ThemeColor::SurfaceBackground, charcoal),
++                (ThemeColor::SurfacePanel, Rgba::rgb(0x2b, 0x30, 0x32)),
++                (ThemeColor::SurfaceRaised, Rgba::rgb(0x34, 0x3a, 0x3c)),
++                (ThemeColor::TextOnAccent, charcoal),
++            ]);
++            // The built-in PDF overrides take precedence over generic pins.
++            if let Some((_, pdf)) = theme.apps.iter_mut().find(|(id, _)| id.as_str() == "pdfcraft") {
++                pdf.pins.light.colors.extend([
++                    (ThemeColor::AccentSolid, teal_ink),
++                    (ThemeColor::AccentSoft, Rgba::rgb(0xd6, 0xf1, 0xee)),
++                    (ThemeColor::AccentText, Rgba::rgb(0x18, 0x54, 0x55)),
++                    (ThemeColor::StateSelected, Rgba::rgb(0xd6, 0xf1, 0xee)),
++                ]);
++                pdf.pins.dark.colors.extend([
++                    (ThemeColor::AccentSolid, teal),
++                    (ThemeColor::AccentSoft, Rgba::rgb(0x32, 0x53, 0x55)),
++                    (ThemeColor::AccentText, teal),
++                    (ThemeColor::StateSelected, Rgba::rgb(0x29, 0x4a, 0x4d)),
++                    (ThemeColor::SurfaceBackground, charcoal),
++                    (ThemeColor::SurfaceChrome, charcoal),
++                    (ThemeColor::SurfacePanel, Rgba::rgb(0x2b, 0x30, 0x32)),
++                    (ThemeColor::SurfaceRaised, Rgba::rgb(0x34, 0x3a, 0x3c)),
++                    (ThemeColor::TextOnAccent, charcoal),
++                ]);
++            }
++            Some(Arc::new(theme))
++        })
++        .as_ref()
++}
++
+ mod clipboard;
+ mod commands;
+ mod control;
+@@ -585,8 +640,8 @@ impl PdfCraftApp {
+             .density(craft::theme::Size::Comfortable)
+             .direction(direction)
+             .scale(Scale::new(crate::ui_scale::zoom(self.ui_scale, system, native)));
+-        if let Ok(theme) = craft::theme::ThemeId::parse("craft.graphite") {
+-            root.set_theme(theme);
++        if let Some(theme) = anemoia_theme() {
++            root = root.library_theme(Arc::clone(theme));
+         }
+         root.sizes = Arc::clone(sizes);
+         // Windows caption buttons and the free title band keep the normal arrow while remaining draggable.
+@@ -736,7 +791,7 @@ impl eframe::App for PdfCraftApp {
+     /// Starts an update that waits for the exit. On macOS the process ends before the app is dropped.
+     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+         #[cfg(not(target_arch = "wasm32"))]
+-        if !crate::settings::is_nightly() {
++        if crate::platform::updates::upstream_updates_allowed() && !crate::settings::is_nightly() {
+             self.updater.start_pending_update();
+         }
+         if let Some(at_exit) = self.at_exit.take() {
+diff --git a/crates/ui-egui/src/app/settings.rs b/crates/ui-egui/src/app/settings.rs
+index e35c075..bd45a60 100644
+--- a/crates/ui-egui/src/app/settings.rs
++++ b/crates/ui-egui/src/app/settings.rs
+@@ -257,7 +257,7 @@ pub struct PdfCraftSettings {
+ 
+ impl Settings for PdfCraftSettings {
+     const APP_ID: &'static str = "pdfcraft";
+-    const FOLDER_NAME: &'static str = "PdfCraft";
++    const FOLDER_NAME: &'static str = if cfg!(target_os = "macos") { "Anemoia PDF" } else { "PdfCraft" };
+     const SCHEMA_VERSION: u32 = 1;
+     const PORTABLE_MARKERS: &'static [&'static str] = &["portable.txt", "PdfCraft.portable"];
+     const PORTABLE_DIR: &'static str = "PdfCraftData";
+@@ -337,7 +337,7 @@ pub fn open() -> Store {
+             Some(dir) => craft::settings::Location::Dir(dir.clone()),
+             None => craft::settings::Location::Memory,
+         };
+-        if is_nightly() { craft::settings::OpenOptions::new(location) } else { craft::settings::OpenOptions::new(location).legacy(legacy_files()) }
++        if is_nightly() || cfg!(target_os = "macos") { craft::settings::OpenOptions::new(location) } else { craft::settings::OpenOptions::new(location).legacy(legacy_files()) }
+     };
+     #[cfg(target_arch = "wasm32")]
+     let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(PathBuf::from(PdfCraftSettings::APP_ID)))
+diff --git a/crates/ui-egui/src/lib.rs b/crates/ui-egui/src/lib.rs
+index 8a35f51..ebcff1a 100644
+--- a/crates/ui-egui/src/lib.rs
++++ b/crates/ui-egui/src/lib.rs
+@@ -19,7 +19,7 @@ pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
+ };
+ 
+ /// PdfCraft as the framework's services know it (the host, About, recovery).
+-pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "pdfcraft", name: "PdfCraft", version: env!("CARGO_PKG_VERSION") };
++pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "pdfcraft", name: "Anemoia PDF", version: env!("CARGO_PKG_VERSION") };
+ 
+ /// Translate an English UI string into the current language (see [`i18n`]).
+ macro_rules! tl {
+diff --git a/crates/ui-egui/src/persist/recovery.rs b/crates/ui-egui/src/persist/recovery.rs
+index cd4c95b..b57e33c 100644
+--- a/crates/ui-egui/src/persist/recovery.rs
++++ b/crates/ui-egui/src/persist/recovery.rs
+@@ -36,13 +36,18 @@ pub fn default_dir() -> Option<PathBuf> {
+     if let Some(dir) = crate::settings::portable_dir() {
+         return Some(dir.join("Recovery"));
+     }
+-    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+-    if cfg!(target_os = "macos") {
+-        env("HOME").map(|h| h.join("Library/Application Support/PdfCraft/Recovery"))
+-    } else if cfg!(windows) {
+-        env("LOCALAPPDATA").map(|d| d.join("PdfCraft").join("Recovery"))
+-    } else {
+-        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("pdfcraft/recovery"))
++    #[cfg(target_os = "macos")]
++    {
++        crate::settings::resolution().dir.as_ref().map(|dir| dir.join("Recovery"))
++    }
++    #[cfg(not(target_os = "macos"))]
++    {
++        let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
++        if cfg!(windows) {
++            env("LOCALAPPDATA").map(|d| d.join("PdfCraft").join("Recovery"))
++        } else {
++            env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("pdfcraft/recovery"))
++        }
+     }
+ }
+ 
+@@ -53,6 +58,9 @@ pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
+     if let Some(root) = crate::settings::nightly_profile_root() {
+         return Some(root.join("autosave"));
+     }
++    if cfg!(target_os = "macos") {
++        return crate::settings::resolution().dir.as_ref().map(|dir| dir.join("autosave"));
++    }
+     let portable = crate::settings::portable_dir();
+     let mode = if portable.is_some() { SettingsMode::SelfContained } else { SettingsMode::Platform };
+     let dir = recovery_dir("PdfCraft", "pdfcraft", portable.as_deref(), mode, |k| std::env::var_os(k))?;
+@@ -73,13 +81,18 @@ pub fn default_dictionary_dir() -> Option<PathBuf> {
+     if let Some(dir) = crate::settings::portable_dir() {
+         return Some(dir.join("Dictionary"));
+     }
+-    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+-    if cfg!(target_os = "macos") {
+-        env("HOME").map(|h| h.join("Library/Application Support/PdfCraft/Dictionary"))
+-    } else if cfg!(windows) {
+-        env("LOCALAPPDATA").map(|d| d.join("PdfCraft").join("Dictionary"))
+-    } else {
+-        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("pdfcraft/dictionary"))
++    #[cfg(target_os = "macos")]
++    {
++        crate::settings::resolution().dir.as_ref().map(|dir| dir.join("Dictionary"))
++    }
++    #[cfg(not(target_os = "macos"))]
++    {
++        let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
++        if cfg!(windows) {
++            env("LOCALAPPDATA").map(|d| d.join("PdfCraft").join("Dictionary"))
++        } else {
++            env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))).map(|d| d.join("pdfcraft/dictionary"))
++        }
+     }
+ }
+ 
+diff --git a/crates/ui-egui/src/platform/updates.rs b/crates/ui-egui/src/platform/updates.rs
+index 1a86331..6fd7e77 100644
+--- a/crates/ui-egui/src/platform/updates.rs
++++ b/crates/ui-egui/src/platform/updates.rs
+@@ -15,18 +15,25 @@ use crate::PdfCraftApp;
+ /// Where every PdfCraft release is listed.
+ pub const RELEASES_PAGE: &str = "https://github.com/storytold/pdfcraft/releases";
+ 
++#[cfg(not(target_arch = "wasm32"))]
++pub(crate) fn upstream_updates_allowed() -> bool {
++    cfg!(any(test, not(target_os = "macos")))
++}
++
+ impl PdfCraftApp {
+     /// Whether the app asks for a newer release on its first frame (off until the desktop app turns it on).
+     #[cfg(not(target_arch = "wasm32"))]
+     pub fn set_startup_update_check(&mut self, on: bool) {
+-        self.startup_check = on;
++        self.startup_check = on && upstream_updates_allowed();
+     }
+ 
+     /// Help ▸ Check for updates: ask for the latest release. The result dialog opens while the
+     /// updater's status is not idle ([`Self::update_logic`]).
+     pub fn check_for_updates(&mut self) {
+         #[cfg(not(target_arch = "wasm32"))]
+-        self.updater.check_now();
++        if upstream_updates_allowed() {
++            self.updater.check_now();
++        }
+         #[cfg(target_arch = "wasm32")]
+         self.open_url(RELEASES_PAGE);
+     }
+@@ -35,6 +42,9 @@ impl PdfCraftApp {
+     /// startup prompt, shows the result of a check and carries out what they ask for.
+     #[cfg(not(target_arch = "wasm32"))]
+     pub(crate) fn update_logic(&mut self, ctx: &egui::Context) {
++        if !upstream_updates_allowed() {
++            return;
++        }
+         self.updater.tick(ctx);
+         // Settled on the first frame: a preference turned on later waits for the next start.
+         if std::mem::take(&mut self.startup_check) && self.update_check_at_start {
+diff --git a/packaging/macos/Info.plist.in b/packaging/macos/Info.plist.in
+index 244d59c..9bf64b1 100644
+--- a/packaging/macos/Info.plist.in
++++ b/packaging/macos/Info.plist.in
+@@ -48,13 +48,13 @@
+     <string>nb</string>
+   </array>
+   <key>CFBundleDisplayName</key>
+-  <string>PdfCraft</string>
++  <string>Anemoia PDF</string>
+   <key>CFBundleName</key>
+-  <string>PdfCraft</string>
++  <string>Anemoia PDF</string>
+   <key>CFBundleExecutable</key>
+   <string>PdfCraft</string>
+   <key>CFBundleIdentifier</key>
+-  <string>ai.storyteller.pdfcraft</string>
++  <string>me.jonathanmjames.anemoia.pdf</string>
+   <key>CFBundleInfoDictionaryVersion</key>
+   <string>6.0</string>
+   <key>CFBundlePackageType</key>
+diff --git a/packaging/macos/package.sh b/packaging/macos/package.sh
+index 2f9c7b5..9944085 100755
+--- a/packaging/macos/package.sh
++++ b/packaging/macos/package.sh
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env bash
+ # Build, sign and (optionally) notarize the macOS release artifacts:
+ #
+-#   $DIST/pdfcraft-<version>-macos-<arch>.dmg          PdfCraft.app on a drag-to-Applications DMG
+-#   $DIST/pdfcraft-cli-<version>-macos-<arch>.zip      the headless CLI
++#   $DIST/anemoia-pdf-<version>-macos-<arch>.dmg          Anemoia PDF.app on a drag-to-Applications DMG
++#   $DIST/anemoia-pdf-cli-<version>-macos-<arch>.zip      the headless CLI
+ #
+ # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+ #
+@@ -39,9 +39,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
+ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+ SHORT_VERSION="${VERSION%%-*}"
+ WORK="$CARGO_TARGET_DIR/macos-package"
+-APP="$WORK/PdfCraft.app"
+-DMG="$DIST/pdfcraft-$VERSION-macos-$ARCH.dmg"
+-CLI_ZIP="$DIST/pdfcraft-cli-$VERSION-macos-$ARCH.zip"
++APP="$WORK/Anemoia PDF.app"
++DMG="$DIST/anemoia-pdf-$VERSION-macos-$ARCH.dmg"
++CLI_ZIP="$DIST/anemoia-pdf-cli-$VERSION-macos-$ARCH.zip"
+ 
+ NOTARIZE=0
+ if [[ "$IDENTITY" = "-" ]]; then
+@@ -112,7 +112,7 @@ notarize() {
+   fi
+ }
+ 
+-# ---- PdfCraft.app ----------------------------------------------------------------------------
++# ---- Anemoia PDF.app ----------------------------------------------------------------------------
+ echo "==> assembling $APP"
+ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+ # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+@@ -151,7 +151,7 @@ fi
+ echo "==> building $DMG"
+ STAGE="$WORK/dmg"
+ mkdir -p "$STAGE"
+-ditto "$APP" "$STAGE/PdfCraft.app"
++ditto "$APP" "$STAGE/Anemoia PDF.app"
+ ln -s /Applications "$STAGE/Applications"
+ # Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
+ mkdir -p "$STAGE/.background"
+@@ -178,7 +178,7 @@ hdiutil_retry() {
+     sleep $((attempt * 10))
+   done
+ }
+-hdiutil_retry create create -srcfolder "$STAGE" -volname "PdfCraft" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
++hdiutil_retry create create -srcfolder "$STAGE" -volname "Anemoia PDF" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
+ sign "$DMG"
+ codesign --verify --strict --verbose=2 "$DMG"
+ # The app inside the image must still pass --strict, so a makehybrid-style regression can't ship.
+@@ -186,7 +186,7 @@ MOUNT="$WORK/dmg-check"
+ rm -rf "$MOUNT"
+ mkdir -p "$MOUNT"
+ hdiutil_retry attach attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG" >/dev/null
+-if ! codesign --verify --strict --deep --verbose=2 "$MOUNT/PdfCraft.app"; then
++if ! codesign --verify --strict --deep --verbose=2 "$MOUNT/Anemoia PDF.app"; then
+   hdiutil_retry detach detach "$MOUNT" >/dev/null || true
+   exit 1
+ fi

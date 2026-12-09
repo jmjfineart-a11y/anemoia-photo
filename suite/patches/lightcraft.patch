@@ -1,0 +1,382 @@
+diff --git a/crates/engine/src/config.rs b/crates/engine/src/config.rs
+index 7d01077..41b3141 100644
+--- a/crates/engine/src/config.rs
++++ b/crates/engine/src/config.rs
+@@ -7,7 +7,7 @@
+ //!    executable puts everything in `<exe dir>/LightCraftData`, so a copy on a USB stick leaves nothing in
+ //!    `%APPDATA%`. If that folder can't be written (read-only medium, Program Files), a warning is logged
+ //!    and the platform folder is used.
+-//! 3. The platform convention: macOS `~/Library/Application Support/LightCraft`, Windows
++//! 3. The platform convention: macOS `~/Library/Application Support/Anemoia Light`, Windows
+ //!    `%APPDATA%\LightCraft`, Linux `$XDG_CONFIG_HOME/lightcraft` or `~/.config/lightcraft`.
+ //!
+ //! Hosts that have a file system (the desktop app, the CLI, the MCP server) share these defaults so a model
+@@ -87,7 +87,7 @@ fn config_dir_with(platform: Platform, env: impl Fn(&str) -> Option<OsString>, p
+         return Some(dir);
+     }
+     match platform {
+-        Platform::Mac => env("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/LightCraft")),
++        Platform::Mac => env("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/Anemoia Light")),
+         Platform::Windows => env("APPDATA").map(|a| PathBuf::from(a).join("LightCraft")),
+         Platform::Other => {
+             env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| env("HOME").map(|h| PathBuf::from(h).join(".config"))).map(|c| c.join("lightcraft"))
+@@ -315,7 +315,7 @@ mod config_tests {
+     #[test]
+     fn config_unset_override_keeps_platform_defaults() {
+         let vars = [("HOME", "/user"), ("APPDATA", "/roaming"), ("XDG_CONFIG_HOME", "/xdg")];
+-        assert_eq!(resolve(Platform::Mac, &vars), Some(PathBuf::from("/user/Library/Application Support/LightCraft")));
++        assert_eq!(resolve(Platform::Mac, &vars), Some(PathBuf::from("/user/Library/Application Support/Anemoia Light")));
+         assert_eq!(resolve(Platform::Windows, &vars), Some(PathBuf::from("/roaming/LightCraft")));
+         assert_eq!(resolve(Platform::Other, &vars), Some(PathBuf::from("/xdg/lightcraft")));
+         assert_eq!(resolve(Platform::Other, &[("HOME", "/user")]), Some(PathBuf::from("/user/.config/lightcraft")));
+diff --git a/crates/engine/src/library.rs b/crates/engine/src/library.rs
+index 2664526..74a54bd 100644
+--- a/crates/engine/src/library.rs
++++ b/crates/engine/src/library.rs
+@@ -90,7 +90,8 @@ pub fn default_dir() -> Option<PathBuf> {
+         return Some(PathBuf::from(p));
+     }
+     let home = if cfg!(windows) { std::env::var_os("USERPROFILE") } else { std::env::var_os("HOME") }?;
+-    Some(PathBuf::from(home).join("Pictures").join(DEFAULT_NAME))
++    let folder = if cfg!(target_os = "macos") { "Anemoia Light Library" } else { DEFAULT_NAME };
++    Some(PathBuf::from(home).join("Pictures").join(folder))
+ }
+ 
+ /// The user's home folder (`%USERPROFILE%` on Windows, `$HOME` elsewhere); `None` when the host has
+diff --git a/crates/ui-egui/src/channel.rs b/crates/ui-egui/src/channel.rs
+index d82426d..eb18c77 100644
+--- a/crates/ui-egui/src/channel.rs
++++ b/crates/ui-egui/src/channel.rs
+@@ -7,11 +7,11 @@
+ //! the installed artifact, not a window.
+ 
+ /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
+-pub const APP_ID: &str = "ai.storyteller.lightcraft";
++pub const APP_ID: &str = if cfg!(target_os = "macos") { "me.jonathanmjames.anemoia.light" } else { "ai.storyteller.lightcraft" };
+ /// The window/Wayland id and (on Windows) the AppUserModelID of the Nightly channel.
+ pub const NIGHTLY_APP_ID: &str = "ai.storyteller.lightcraft.nightly-v1";
+-pub const APP_NAME: &str = "LightCraft";
+-pub const NIGHTLY_APP_NAME: &str = "LightCraft Nightly";
++pub const APP_NAME: &str = "Anemoia Light";
++pub const NIGHTLY_APP_NAME: &str = "Anemoia Light Nightly";
+ 
+ /// Immutable startup identity. The desktop selects it before any UI/runtime service is created.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -125,9 +125,9 @@ mod tests {
+         assert_eq!(identity(), LaunchIdentity::Stable);
+         assert!(!is_nightly());
+         assert_eq!(name(), APP_NAME);
+-        assert_eq!(window_title(None), "LightCraft");
+-        assert_eq!(window_title(Some("")), "LightCraft");
+-        assert_eq!(window_title(Some("Wedding")), "LightCraft \u{2014} Wedding");
++        assert_eq!(window_title(None), "Anemoia Light");
++        assert_eq!(window_title(Some("")), "Anemoia Light");
++        assert_eq!(window_title(Some("Wedding")), "Anemoia Light \u{2014} Wedding");
+         assert_eq!(display_version(), env!("CARGO_PKG_VERSION"));
+     }
+ }
+diff --git a/crates/ui-egui/src/dialogs/rules_editor/rules_reorder.rs b/crates/ui-egui/src/dialogs/rules_editor/rules_reorder.rs
+index ef2f063..a1327fe 100644
+--- a/crates/ui-egui/src/dialogs/rules_editor/rules_reorder.rs
++++ b/crates/ui-egui/src/dialogs/rules_editor/rules_reorder.rs
+@@ -386,7 +386,7 @@ pub fn finish(ui: &mut Ui, rs: &mut RuleSet, salt: &str) {
+     let (text, fill, ink, edge) = match refused {
+         Some(Refusal::IntoItself) => (crate::i18n::tr("A group can't go inside itself").to_string(), t.chrome, t.caution, t.caution),
+         Some(Refusal::TooDeep) => (crate::i18n::tr("Groups can't nest any deeper").to_string(), t.chrome, t.caution, t.caution),
+-        None => (drag.label.clone(), t.accent, Color32::WHITE, t.accent),
++        None => (drag.label.clone(), t.accent_fill(), Color32::WHITE, t.accent),
+     };
+     egui::Area::new(Id::unique("drag-rule")).order(egui::Order::Tooltip).interactable(false).fixed_pos(pos + vec2(14.0, 10.0)).show(&ctx, |ui| {
+         egui::Frame::NONE.fill(fill).stroke(Stroke::new(1.0, edge)).corner_radius(10.0).inner_margin(egui::Margin::symmetric(9, 3)).show(ui, |ui| {
+diff --git a/crates/ui-egui/src/dialogs/updates_ui.rs b/crates/ui-egui/src/dialogs/updates_ui.rs
+index a0f6908..ab813f1 100644
+--- a/crates/ui-egui/src/dialogs/updates_ui.rs
++++ b/crates/ui-egui/src/dialogs/updates_ui.rs
+@@ -13,6 +13,11 @@ use craft_update::dialog::{CheckResultDialog, CheckResultResponse};
+ #[cfg(not(target_arch = "wasm32"))]
+ use craft_update::updater::{Action, Status, Updater};
+ 
++#[cfg(not(target_arch = "wasm32"))]
++fn upstream_updates_blocked() -> bool {
++    cfg!(all(target_os = "macos", not(test))) || crate::channel::is_nightly()
++}
++
+ pub(crate) struct Runtime {
+     #[cfg(not(target_arch = "wasm32"))]
+     updater: Updater,
+@@ -54,14 +59,14 @@ impl LightcraftApp {
+     /// Whether the app asks for a newer release when it starts (off until the desktop app turns it on).
+     #[cfg(not(target_arch = "wasm32"))]
+     pub fn set_startup_update_check(&mut self, on: bool) {
+-        self.updates_rt.startup_check = on;
++        self.updates_rt.startup_check = on && !upstream_updates_blocked();
+     }
+ 
+     /// Starts the helper of a ready update, which installs it once the process has exited. Call it
+     /// in `on_exit` when the process ends there without dropping the app.
+     #[cfg(not(target_arch = "wasm32"))]
+     pub fn start_pending_update(&mut self) {
+-        if crate::channel::is_nightly() {
++        if upstream_updates_blocked() {
+             return;
+         }
+         self.updates_rt.updater.start_pending_update();
+@@ -72,7 +77,7 @@ impl LightcraftApp {
+ pub(crate) fn blocks_input(app: &LightcraftApp) -> bool {
+     #[cfg(not(target_arch = "wasm32"))]
+     {
+-        !crate::channel::is_nightly() && app.updates_rt.updater.prompt_open()
++        !upstream_updates_blocked() && app.updates_rt.updater.prompt_open()
+     }
+     #[cfg(target_arch = "wasm32")]
+     {
+@@ -84,9 +89,9 @@ pub(crate) fn blocks_input(app: &LightcraftApp) -> bool {
+ pub(crate) fn check(app: &mut LightcraftApp) -> Result<Value, String> {
+     #[cfg(not(target_arch = "wasm32"))]
+     {
+-        if crate::channel::is_nightly() {
++        if upstream_updates_blocked() {
+             // Also keeps a command-palette or shortcut invocation from asking the stable feed.
+-            return Err("LightCraft Nightly is updated by the ArtCraft Launcher".into());
++            return Err("This build does not install Craft updates.".into());
+         }
+         app.updates_rt.check_requested = true;
+         if let Some(ctx) = &app.updates_rt.repaint {
+@@ -105,7 +110,7 @@ pub(crate) fn check(app: &mut LightcraftApp) -> Result<Value, String> {
+ pub(crate) fn tick(app: &mut LightcraftApp, ctx: &egui::Context) {
+     #[cfg(not(target_arch = "wasm32"))]
+     {
+-        if crate::channel::is_nightly() {
++        if upstream_updates_blocked() {
+             return;
+         }
+         let rt = &mut app.updates_rt;
+@@ -132,7 +137,7 @@ fn result_window_shows(status: &Status, prompt_open: bool) -> bool {
+ pub(crate) fn show(app: &mut LightcraftApp, ctx: &egui::Context) {
+     #[cfg(not(target_arch = "wasm32"))]
+     {
+-        if crate::channel::is_nightly() {
++        if upstream_updates_blocked() {
+             return;
+         }
+         // The close for a ready update waits until nothing is unsaved.
+diff --git a/crates/ui-egui/src/panels.rs b/crates/ui-egui/src/panels.rs
+index edb6cce..97db11b 100644
+--- a/crates/ui-egui/src/panels.rs
++++ b/crates/ui-egui/src/panels.rs
+@@ -191,7 +191,7 @@ pub fn empty_state(ui: &mut egui::Ui, rect: Rect, title: &str, body: &str, actio
+         };
+         let label = egui::RichText::new(crate::i18n::tr(a.label)).font(t.semibold(13.0));
+         let button =
+-            if i == 0 { egui::Button::new(label.color(egui::Color32::WHITE)).fill(t.accent) } else { egui::Button::new(label.color(t.text)) };
++            if i == 0 { egui::Button::new(label.color(egui::Color32::WHITE)).fill(t.accent_fill()) } else { egui::Button::new(label.color(t.text)) };
+         let resp = ui.put(r, button);
+         crate::widgets::register(ui, a.widget, resp.rect);
+         if resp.clicked() {
+diff --git a/crates/ui-egui/src/panels/grid.rs b/crates/ui-egui/src/panels/grid.rs
+index 891488f..896c9d7 100644
+--- a/crates/ui-egui/src/panels/grid.rs
++++ b/crates/ui-egui/src/panels/grid.rs
+@@ -1154,7 +1154,7 @@ pub fn drag_feedback(app: &mut LightcraftApp, ctx: &egui::Context) {
+     egui::Area::new(egui::Id::unique("drag-photos")).order(egui::Order::Tooltip).interactable(false).fixed_pos(pos + vec2(14.0, 10.0)).show(
+         ctx,
+         |ui| {
+-            egui::Frame::NONE.fill(t.accent).corner_radius(10.0).inner_margin(egui::Margin::symmetric(9, 3)).show(ui, |ui| {
++            egui::Frame::NONE.fill(t.accent_fill()).corner_radius(10.0).inner_margin(egui::Margin::symmetric(9, 3)).show(ui, |ui| {
+                 let label = ui.add(egui::Label::new(egui::RichText::new(text).color(Color32::WHITE).font(t.semibold(12.0))).extend());
+                 crate::widgets::register(ui, "dragPhotos", label.rect);
+             });
+diff --git a/crates/ui-egui/src/theme.rs b/crates/ui-egui/src/theme.rs
+index b83265e..1a4eb7e 100644
+--- a/crates/ui-egui/src/theme.rs
++++ b/crates/ui-egui/src/theme.rs
+@@ -132,7 +132,7 @@ impl ThemeKind {
+ impl Default for Tokens {
+     fn default() -> Self {
+         Tokens {
+-            chrome: Color32::from_rgb(0x2d, 0x2d, 0x2d),
++            chrome: Color32::from_rgb(0x22, 0x26, 0x28),
+             canvas: Color32::from_rgb(0x1c, 0x1c, 0x1c),
+             grid_bg: Color32::from_rgb(0x0f, 0x0f, 0x0f),
+             cell: Color32::from_rgb(0x1c, 0x1c, 0x1c),
+@@ -140,16 +140,16 @@ impl Default for Tokens {
+             skeleton: Color32::from_rgb(0x25, 0x25, 0x25),
+             ring_active: Color32::from_rgb(0xff, 0xff, 0xff),
+             ring_inner: Color32::from_rgb(0x00, 0x00, 0x00),
+-            ring_selected: Color32::from_rgb(0xc0, 0xc0, 0xc0),
++            ring_selected: Color32::from_rgb(0xa1, 0xe2, 0xe0),
+             divider: Color32::from_rgb(0x1c, 0x1c, 0x1c),
+-            inset: Color32::from_rgb(0x23, 0x23, 0x23),
++            inset: Color32::from_rgb(0x2b, 0x30, 0x32),
+             field: Color32::from_rgb(0x22, 0x22, 0x22),
+             field_border: Color32::from_rgb(0x3c, 0x3c, 0x3c),
+-            button: Color32::from_rgb(0x24, 0x24, 0x24),
++            button: Color32::from_rgb(0x31, 0x37, 0x39),
+             button_border: Color32::from_rgb(0x4c, 0x4c, 0x4c),
+-            hover: Color32::from_rgb(0x3a, 0x3a, 0x3a),
++            hover: Color32::from_rgb(0x3d, 0x45, 0x47),
+             pressed: Color32::from_rgb(0x3f, 0x3f, 0x3f),
+-            tool_active: Color32::from_rgb(0x3f, 0x3f, 0x3f),
++            tool_active: Color32::from_rgb(0x3e, 0x57, 0x58),
+             text: Color32::from_rgb(0xe2, 0xe2, 0xe2),
+             text_label: Color32::from_rgb(0xbc, 0xbc, 0xbc),
+             text_dim: Color32::from_rgb(0x8e, 0x8e, 0x8e),
+@@ -158,8 +158,8 @@ impl Default for Tokens {
+             track: Color32::from_rgb(0x5a, 0x5a, 0x5a),
+             thumb: Color32::from_rgb(0xa0, 0xa0, 0xa0),
+             thumb_hover: Color32::from_rgb(0xe0, 0xe0, 0xe0),
+-            accent: Color32::from_rgb(0x01, 0x65, 0xdd),
+-            star: Color32::from_rgb(0xd8, 0xd8, 0xd8),
++            accent: Color32::from_rgb(0xa1, 0xe2, 0xe0),
++            star: Color32::from_rgb(0xf3, 0xa3, 0x3a),
+             pick: Color32::from_rgb(0xf0, 0xf0, 0xf0),
+             reject: Color32::from_rgb(0xe0, 0x4a, 0x4a),
+             caution: Color32::from_rgb(0xe3, 0xa8, 0x3c),
+@@ -176,6 +176,11 @@ impl Default for Tokens {
+ }
+ 
+ impl Tokens {
++    /// Anemoia teal deep enough for white text in filled buttons and badges.
++    pub fn accent_fill(&self) -> Color32 {
++        Color32::from_rgb(0x23, 0x69, 0x6a)
++    }
++
+     /// The tokens of `kind`. Metrics are shared; only colours change.
+     pub fn for_kind(kind: ThemeKind) -> Tokens {
+         let rgb = |v: u32| Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8);
+@@ -227,7 +232,7 @@ impl Tokens {
+                 track: rgb(0xa8a8a8),
+                 thumb: rgb(0x5e5e5e),
+                 thumb_hover: rgb(0x262626),
+-                accent: rgb(0x0a62d0),
++                accent: rgb(0x23696a),
+                 star: rgb(0x3a3a3a),
+                 pick: rgb(0x2a2a2a),
+                 reject: rgb(0xc83434),
+@@ -261,7 +266,7 @@ impl Tokens {
+                 track: rgb(0xbdbdbd),
+                 thumb: rgb(0x606060),
+                 thumb_hover: rgb(0x202020),
+-                accent: rgb(0x0a62d0),
++                accent: rgb(0x23696a),
+                 star: rgb(0x3a3a3a),
+                 pick: rgb(0x2a2a2a),
+                 reject: rgb(0xc83434),
+diff --git a/crates/ui-egui/src/widgets/button.rs b/crates/ui-egui/src/widgets/button.rs
+index aa94ff7..21eb3e6 100644
+--- a/crates/ui-egui/src/widgets/button.rs
++++ b/crates/ui-egui/src/widgets/button.rs
+@@ -149,7 +149,7 @@ pub fn look(t: &Tokens, kind: Kind, state: State) -> Look {
+         Look { fill: Some(fill), border: None, content: Color32::WHITE }
+     };
+     let look = match kind {
+-        Kind::Primary => filled(t.accent),
++        Kind::Primary => filled(t.accent_fill()),
+         Kind::Danger => filled(t.reject),
+         Kind::Secondary => Look {
+             fill: Some(match state {
+diff --git a/packaging/macos/Info.plist.in b/packaging/macos/Info.plist.in
+index f93cfda..ee7799b 100644
+--- a/packaging/macos/Info.plist.in
++++ b/packaging/macos/Info.plist.in
+@@ -30,13 +30,13 @@
+     <string>zh-Hant</string>
+   </array>
+   <key>CFBundleDisplayName</key>
+-  <string>LightCraft</string>
++  <string>Anemoia Light</string>
+   <key>CFBundleName</key>
+-  <string>LightCraft</string>
++  <string>Anemoia Light</string>
+   <key>CFBundleExecutable</key>
+   <string>LightCraft</string>
+   <key>CFBundleIdentifier</key>
+-  <string>ai.storyteller.lightcraft</string>
++  <string>me.jonathanmjames.anemoia.light</string>
+   <key>CFBundleInfoDictionaryVersion</key>
+   <string>6.0</string>
+   <key>CFBundlePackageType</key>
+diff --git a/packaging/macos/package.sh b/packaging/macos/package.sh
+index 110d9ee..b23cd49 100755
+--- a/packaging/macos/package.sh
++++ b/packaging/macos/package.sh
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env bash
+ # Build, sign and (optionally) notarize the macOS release artifacts:
+ #
+-#   $DIST/lightcraft-<version>-macos-<arch>.dmg          LightCraft.app on a drag-to-Applications DMG
+-#   $DIST/lightcraft-cli-<version>-macos-<arch>.zip      the headless CLI
++#   $DIST/anemoia-light-<version>-macos-<arch>.dmg          Anemoia Light.app on a drag-to-Applications DMG
++#   $DIST/anemoia-light-cli-<version>-macos-<arch>.zip      the headless CLI
+ #
+ # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+ # Fonts: use CRAFT_FONTS_DIR or ../craft-fonts; download the pinned checkout if absent.
+@@ -40,9 +40,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
+ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+ SHORT_VERSION="${VERSION%%-*}"
+ WORK="$CARGO_TARGET_DIR/macos-package"
+-APP="$WORK/LightCraft.app"
+-DMG="$DIST/lightcraft-$VERSION-macos-$ARCH.dmg"
+-CLI_ZIP="$DIST/lightcraft-cli-$VERSION-macos-$ARCH.zip"
++APP="$WORK/Anemoia Light.app"
++DMG="$DIST/anemoia-light-$VERSION-macos-$ARCH.dmg"
++CLI_ZIP="$DIST/anemoia-light-cli-$VERSION-macos-$ARCH.zip"
+ 
+ NOTARIZE=0
+ if [[ "$IDENTITY" = "-" ]]; then
+@@ -116,7 +116,7 @@ notarize() {
+   fi
+ }
+ 
+-# ---- LightCraft.app ----------------------------------------------------------------------------
++# ---- Anemoia Light.app ----------------------------------------------------------------------------
+ echo "==> assembling $APP"
+ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+ # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+@@ -153,7 +153,7 @@ fi
+ echo "==> building $DMG"
+ STAGE="$WORK/dmg"
+ mkdir -p "$STAGE"
+-ditto "$APP" "$STAGE/LightCraft.app"
++ditto "$APP" "$STAGE/Anemoia Light.app"
+ ln -s /Applications "$STAGE/Applications"
+ # Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
+ mkdir -p "$STAGE/.background"
+@@ -177,7 +177,7 @@ hdiutil_retry() {
+     sleep $((attempt * 10))
+   done
+ }
+-hdiutil_retry create -srcfolder "$STAGE" -volname "LightCraft" -fs HFS+ -format UDZO \
++hdiutil_retry create -srcfolder "$STAGE" -volname "Anemoia Light" -fs HFS+ -format UDZO \
+   -imagekey zlib-level=9 -ov "$DMG"
+ sign "$DMG"
+ codesign --verify --strict --verbose=2 "$DMG"
+@@ -192,21 +192,21 @@ verify_dmg_app() {
+     hdiutil detach "$mount" >/dev/null 2>&1 || true
+     return 1
+   fi
+-  echo "==> strict codesign of LightCraft.app in finished DMG"
+-  codesign --verify --deep --strict --verbose=2 "$mount/LightCraft.app" || rc=1
++  echo "==> strict codesign of Anemoia Light.app in finished DMG"
++  codesign --verify --deep --strict --verbose=2 "$mount/Anemoia Light.app" || rc=1
+   if [[ "$rc" = 0 ]]; then
+-    ditto "$mount/LightCraft.app" "$copy/LightCraft.app" || rc=1
++    ditto "$mount/Anemoia Light.app" "$copy/Anemoia Light.app" || rc=1
+   fi
+   if [[ "$rc" = 0 ]]; then
+-    echo "==> strict codesign of LightCraft.app after ditto install-copy"
+-    codesign --verify --deep --strict --verbose=2 "$copy/LightCraft.app" || rc=1
++    echo "==> strict codesign of Anemoia Light.app after ditto install-copy"
++    codesign --verify --deep --strict --verbose=2 "$copy/Anemoia Light.app" || rc=1
+   fi
+   if [[ "$rc" = 0 ]] && [[ "$NOTARIZE" = 1 ]]; then
+-    spctl --assess --type execute -vvv "$copy/LightCraft.app" || rc=1
++    spctl --assess --type execute -vvv "$copy/Anemoia Light.app" || rc=1
+   fi
+   if [[ "$rc" != 0 ]]; then
+     echo "error: published-image app verification failed; reject $DMG" >&2
+-    xattr -lr "$mount/LightCraft.app" >&2 || true
++    xattr -lr "$mount/Anemoia Light.app" >&2 || true
+   fi
+   if ! hdiutil_retry detach "$mount" >/dev/null; then
+     echo "error: could not detach verification mount" >&2

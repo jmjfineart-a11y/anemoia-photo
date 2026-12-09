@@ -1,0 +1,296 @@
+diff --git a/apps/designcraft/src/main.rs b/apps/designcraft/src/main.rs
+index 23688b3..963e21f 100644
+--- a/apps/designcraft/src/main.rs
++++ b/apps/designcraft/src/main.rs
+@@ -606,7 +606,9 @@ fn main() -> std::process::ExitCode {
+                 session.recovery_dir = profile::recovery_dir();
+                 let recovered = session.execute("file.recovery.open", &serde_json::json!({})).ok();
+                 let mut app = DesignApp::new(session, services());
+-                if nightly {
++                if cfg!(target_os = "macos") {
++                    app.set_updates_managed(Some("Anemoia"));
++                } else if nightly {
+                     // Installed and updated by the Launcher: never check the stable feed from here.
+                     app.set_updates_managed(Some("ArtCraft Launcher"));
+                 } else {
+diff --git a/apps/designcraft/src/profile.rs b/apps/designcraft/src/profile.rs
+index 0daa796..ecc4a26 100644
+--- a/apps/designcraft/src/profile.rs
++++ b/apps/designcraft/src/profile.rs
+@@ -34,7 +34,7 @@ fn config_dir_with(os: &str, env: impl Fn(&str) -> Option<OsString>, exe_dir: Op
+         return (!root.is_empty()).then(|| PathBuf::from(root));
+     }
+     match os {
+-        "macos" => env("HOME").map(|p| PathBuf::from(p).join("Library/Application Support/DesignCraft")),
++        "macos" => env("HOME").map(|p| PathBuf::from(p).join("Library/Application Support/Anemoia Design")),
+         "windows" => env("APPDATA").map(|p| PathBuf::from(p).join("DesignCraft")),
+         _ => {
+             env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| env("HOME").map(|p| PathBuf::from(p).join(".config"))).map(|p| p.join("designcraft"))
+@@ -184,7 +184,7 @@ mod tests {
+         // a marker dropped inside the bundle is not looked at
+         std::fs::remove_file(folder.join(PORTABLE_MARKER)).unwrap();
+         std::fs::write(exe.join(PORTABLE_MARKER), "").unwrap();
+-        assert_eq!(config_dir_with("macos", environment, Some(&exe)), Some("/user/Library/Application Support/DesignCraft".into()));
++        assert_eq!(config_dir_with("macos", environment, Some(&exe)), Some("/user/Library/Application Support/Anemoia Design".into()));
+         let _ = std::fs::remove_dir_all(&folder);
+     }
+ 
+@@ -251,7 +251,7 @@ mod tests {
+ 
+     #[test]
+     fn unset_override_preserves_existing_platform_paths() {
+-        assert_eq!(config_dir_with("macos", environment, None), Some("/user/Library/Application Support/DesignCraft".into()));
++        assert_eq!(config_dir_with("macos", environment, None), Some("/user/Library/Application Support/Anemoia Design".into()));
+         assert_eq!(config_dir_with("windows", environment, None), Some("/roaming/DesignCraft".into()));
+         assert_eq!(config_dir_with("linux", environment, None), Some("/xdg-config/designcraft".into()));
+         assert_eq!(
+diff --git a/crates/engine/src/recovery.rs b/crates/engine/src/recovery.rs
+index 3650827..6667db9 100644
+--- a/crates/engine/src/recovery.rs
++++ b/crates/engine/src/recovery.rs
+@@ -32,7 +32,7 @@ use crate::{DocState, EngineError, Result, Session};
+ pub fn default_dir() -> Option<PathBuf> {
+     let home = std::env::var_os("HOME").map(PathBuf::from);
+     if cfg!(target_os = "macos") {
+-        return home.map(|h| h.join("Library/Application Support/DesignCraft/Recovery"));
++        return home.map(|h| h.join("Library/Application Support/Anemoia Design/Recovery"));
+     }
+     if cfg!(target_os = "windows") {
+         return std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("DesignCraft").join("Recovery"));
+diff --git a/crates/ui-egui/src/about.rs b/crates/ui-egui/src/about.rs
+index eae44ea..de528b4 100644
+--- a/crates/ui-egui/src/about.rs
++++ b/crates/ui-egui/src/about.rs
+@@ -161,7 +161,7 @@ pub fn show(app: &mut DesignApp, ctx: &egui::Context) {
+             // The channel's own name and version: DesignCraft (stable) or DesignCraft Nightly.
+             let channel = crate::channel::current();
+             let app_name = match channel {
+-                crate::channel::Channel::Stable => crate::i18n::tr(&app.ui.language, "DesignCraft").to_string(),
++                crate::channel::Channel::Stable => crate::i18n::tr(&app.ui.language, channel.name()).to_string(),
+                 crate::channel::Channel::NightlyV1 => channel.name().to_string(),
+             };
+             ui.label(crate::rtl::widget(ui, egui::RichText::new(app_name).font(semibold(26.0)).color(t.text_strong)));
+diff --git a/crates/ui-egui/src/channel.rs b/crates/ui-egui/src/channel.rs
+index b5ad34e..6017faa 100644
+--- a/crates/ui-egui/src/channel.rs
++++ b/crates/ui-egui/src/channel.rs
+@@ -8,7 +8,7 @@ use std::sync::OnceLock;
+ use std::sync::atomic::{AtomicU8, Ordering};
+ 
+ /// The stable `.desktop` file name, hicolor icon name and Windows identity.
+-pub const APP_ID: &str = "ai.storyteller.designcraft";
++pub const APP_ID: &str = if cfg!(target_os = "macos") { "me.jonathanmjames.anemoia.design" } else { "ai.storyteller.designcraft" };
+ /// The nightly package, bundle and Launcher identity (`ai.storyteller.designcraft.nightly`).
+ pub const NIGHTLY_PACKAGE_ID: &str = "ai.storyteller.designcraft.nightly";
+ /// The nightly window/Wayland app id and Windows AUMID; deliberately not the package id.
+@@ -36,8 +36,8 @@ impl Channel {
+     /// The name About, captions and dialogs show.
+     pub fn name(self) -> &'static str {
+         match self {
+-            Self::Stable => "DesignCraft",
+-            Self::NightlyV1 => "DesignCraft Nightly",
++            Self::Stable => "Anemoia Design",
++            Self::NightlyV1 => "Anemoia Design Nightly",
+         }
+     }
+ }
+@@ -104,7 +104,7 @@ mod tests {
+     #[test]
+     fn the_default_is_the_stable_identity() {
+         assert_eq!(current(), Channel::Stable, "the web build and tests never select a channel");
+-        assert_eq!(name(), "DesignCraft");
++        assert_eq!(name(), "Anemoia Design");
+         assert_eq!(version(), env!("CARGO_PKG_VERSION"));
+         assert_eq!(commit(), None);
+     }
+@@ -114,7 +114,7 @@ mod tests {
+         assert_ne!(Channel::NightlyV1.app_id(), Channel::Stable.app_id());
+         assert_ne!(NIGHTLY_PACKAGE_ID, NIGHTLY_APP_ID);
+         assert_eq!(Channel::Stable.app_id(), APP_ID);
+-        assert_eq!(Channel::NightlyV1.name(), "DesignCraft Nightly");
++        assert_eq!(Channel::NightlyV1.name(), "Anemoia Design Nightly");
+         assert!(Channel::NightlyV1.is_nightly() && !Channel::Stable.is_nightly());
+     }
+ }
+diff --git a/crates/ui-egui/src/theme.rs b/crates/ui-egui/src/theme.rs
+index fe0dcb4..baee603 100644
+--- a/crates/ui-egui/src/theme.rs
++++ b/crates/ui-egui/src/theme.rs
+@@ -102,9 +102,9 @@ impl Tokens {
+     pub fn for_brightness(b: Brightness) -> Self {
+         let dark = Tokens {
+             dark: true,
+-            app_bar: hex(0x262626),
+-            panel: hex(0x323232),
+-            panel_darker: hex(0x282828),
++            app_bar: hex(0x222628),
++            panel: hex(0x2b3032),
++            panel_darker: hex(0x252a2c),
+             input: hex(0x1f1f1f),
+             input_border: hex(0x4a4a4a),
+             divider: hex(0x1e1e1e),
+@@ -115,9 +115,9 @@ impl Tokens {
+             icon: hex(0xc8c8c8),
+             hover: hex(0x424242),
+             tool_active: hex(0x1b1b1b),
+-            accent: hex(0x378ef0),
+-            accent_strong: hex(0x1473e6),
+-            row_selected: hex(0x2d4f7c),
++            accent: hex(0xa1e2e0),
++            accent_strong: hex(0x23696a),
++            row_selected: hex(0x294a4d),
+             pasteboard: hex(0x232323),
+             ruler: hex(0x2e2e2e),
+             ruler_tick: hex(0x9a9a9a),
+@@ -136,7 +136,7 @@ impl Tokens {
+             measure_text: Color32::WHITE,
+             readout_bg: hex(0xa8a8a8),
+             readout_text: hex(0x1e1e1e),
+-            live_corner: hex(0xffe500),
++            live_corner: hex(0xf3a33a),
+             caption_close: hex(0xc42b1c),
+             caption_close_text: Color32::WHITE,
+         };
+@@ -144,9 +144,9 @@ impl Tokens {
+             Brightness::Dark => dark,
+             // Measured from InDesign 2026 (plan/indesign/11-observed-ui.md §1).
+             Brightness::MediumDark => Tokens {
+-                app_bar: hex(0x535353),
+-                panel: hex(0x535353),
+-                panel_darker: hex(0x424242),
++                app_bar: hex(0x343a3c),
++                panel: hex(0x3e4749),
++                panel_darker: hex(0x353d3f),
+                 input: hex(0x454545),
+                 input_border: hex(0x747474),
+                 divider: hex(0x4b4b4b),
+@@ -157,7 +157,7 @@ impl Tokens {
+                 icon: hex(0xc2c2c2),
+                 hover: hex(0x606060),
+                 tool_active: hex(0x303030),
+-                row_selected: hex(0x4a6a92),
++                row_selected: hex(0x375a5d),
+                 pasteboard: hex(0x5e5e5e),
+                 ruler: hex(0x1f1f1f),
+                 ruler_tick: hex(0x858585),
+@@ -187,7 +187,7 @@ impl Tokens {
+                 icon: hex(0x2a2a2a),
+                 hover: hex(0xc8c8c8),
+                 tool_active: hex(0x9a9a9a),
+-                row_selected: hex(0x8eb2e0),
++                row_selected: hex(0x90bab9),
+                 pasteboard: hex(0xa0a0a0),
+                 ruler: hex(0xc0c0c0),
+                 ruler_tick: hex(0x3a3a3a),
+@@ -200,6 +200,8 @@ impl Tokens {
+                 ruler_text: hex(0x1e1e1e),
+                 section_divider: hex(0x9c9c9c),
+                 tab_strip: hex(0xa6a6a6),
++                accent: hex(0x185455),
++                accent_strong: hex(0x23696a),
+                 ..dark
+             },
+             Brightness::Light => Tokens {
+@@ -217,7 +219,7 @@ impl Tokens {
+                 icon: hex(0x2c2c2c),
+                 hover: hex(0xdddddd),
+                 tool_active: hex(0xcfcfcf),
+-                row_selected: hex(0xc4dbf7),
++                row_selected: hex(0xd6f1ee),
+                 pasteboard: hex(0xd4d4d4),
+                 ruler: hex(0xf2f2f2),
+                 ruler_tick: hex(0x4a4a4a),
+@@ -230,6 +232,8 @@ impl Tokens {
+                 ruler_text: hex(0x1e1e1e),
+                 section_divider: hex(0xd0d0d0),
+                 tab_strip: hex(0xe2e2e2),
++                accent: hex(0x185455),
++                accent_strong: hex(0x23696a),
+                 ..dark
+             },
+             Brightness::HighContrast => Tokens {
+diff --git a/packaging/macos/Info.plist.in b/packaging/macos/Info.plist.in
+index 01e03a6..64fe7ca 100644
+--- a/packaging/macos/Info.plist.in
++++ b/packaging/macos/Info.plist.in
+@@ -28,13 +28,13 @@
+     <string>zh-Hans</string>
+   </array>
+   <key>CFBundleDisplayName</key>
+-  <string>DesignCraft</string>
++  <string>Anemoia Design</string>
+   <key>CFBundleName</key>
+-  <string>DesignCraft</string>
++  <string>Anemoia Design</string>
+   <key>CFBundleExecutable</key>
+   <string>DesignCraft</string>
+   <key>CFBundleIdentifier</key>
+-  <string>ai.storyteller.designcraft</string>
++  <string>me.jonathanmjames.anemoia.design</string>
+   <key>CFBundleInfoDictionaryVersion</key>
+   <string>6.0</string>
+   <key>CFBundlePackageType</key>
+diff --git a/packaging/macos/package.sh b/packaging/macos/package.sh
+index 99069ea..9794f61 100755
+--- a/packaging/macos/package.sh
++++ b/packaging/macos/package.sh
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env bash
+ # Build, sign and (optionally) notarize the macOS release artifacts:
+ #
+-#   $DIST/designcraft-<version>-macos-<arch>.dmg          DesignCraft.app on a drag-to-Applications DMG
+-#   $DIST/designcraft-cli-<version>-macos-<arch>.zip      the headless CLI
++#   $DIST/anemoia-design-<version>-macos-<arch>.dmg          Anemoia Design.app on a drag-to-Applications DMG
++#   $DIST/anemoia-design-cli-<version>-macos-<arch>.zip      the headless CLI
+ #
+ # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+ #
+@@ -39,9 +39,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
+ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+ SHORT_VERSION="${VERSION%%-*}"
+ WORK="$CARGO_TARGET_DIR/macos-package"
+-APP="$WORK/DesignCraft.app"
+-DMG="$DIST/designcraft-$VERSION-macos-$ARCH.dmg"
+-CLI_ZIP="$DIST/designcraft-cli-$VERSION-macos-$ARCH.zip"
++APP="$WORK/Anemoia Design.app"
++DMG="$DIST/anemoia-design-$VERSION-macos-$ARCH.dmg"
++CLI_ZIP="$DIST/anemoia-design-cli-$VERSION-macos-$ARCH.zip"
+ 
+ NOTARIZE=0
+ if [[ "$IDENTITY" = "-" ]]; then
+@@ -112,7 +112,7 @@ notarize() {
+   fi
+ }
+ 
+-# ---- DesignCraft.app ----------------------------------------------------------------------------
++# ---- Anemoia Design.app ----------------------------------------------------------------------------
+ echo "==> assembling $APP"
+ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+ # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+@@ -148,7 +148,7 @@ fi
+ echo "==> building $DMG"
+ STAGE="$WORK/dmg"
+ mkdir -p "$STAGE"
+-ditto "$APP" "$STAGE/DesignCraft.app"
++ditto "$APP" "$STAGE/Anemoia Design.app"
+ ln -s /Applications "$STAGE/Applications"
+ # Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
+ mkdir -p "$STAGE/.background"
+@@ -175,7 +175,7 @@ hdiutil_retry() {
+     sleep $((attempt * 10))
+   done
+ }
+-hdiutil_retry create create -srcfolder "$STAGE" -volname "DesignCraft" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
++hdiutil_retry create create -srcfolder "$STAGE" -volname "Anemoia Design" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
+ sign "$DMG"
+ codesign --verify --strict --verbose=2 "$DMG"
+ # The app inside the image must still pass --strict, so a makehybrid-style regression can't ship.
+@@ -183,7 +183,7 @@ MOUNT="$WORK/dmg-check"
+ rm -rf "$MOUNT"
+ mkdir -p "$MOUNT"
+ hdiutil_retry attach attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG" >/dev/null
+-if ! codesign --verify --strict --deep --verbose=2 "$MOUNT/DesignCraft.app"; then
++if ! codesign --verify --strict --deep --verbose=2 "$MOUNT/Anemoia Design.app"; then
+   hdiutil_retry detach detach "$MOUNT" >/dev/null || true
+   exit 1
+ fi

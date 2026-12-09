@@ -1,0 +1,277 @@
+diff --git a/apps/figcraft/src/main.rs b/apps/figcraft/src/main.rs
+index 4b28dc4..c79f418 100644
+--- a/apps/figcraft/src/main.rs
++++ b/apps/figcraft/src/main.rs
+@@ -248,7 +248,7 @@ const NIGHTLY_WINDOW_ID: &str = "ai.storyteller.figcraft.nightly-v1";
+ 
+ /// The window and Wayland/X11 app id: the Nightly's own, so its window is not the stable app's.
+ fn window_app_id() -> &'static str {
+-    if launch_profile::current().is_nightly() { NIGHTLY_WINDOW_ID } else { "ai.storyteller.figcraft" }
++    if launch_profile::current().is_nightly() { NIGHTLY_WINDOW_ID } else if cfg!(target_os = "macos") { "me.jonathanmjames.anemoia.fig" } else { "ai.storyteller.figcraft" }
+ }
+ 
+ /// Whether a desktop session can show a dialog (a headless run has no one to ask).
+@@ -516,8 +516,8 @@ fn main() -> eframe::Result {
+     if session.docs.is_empty() && opens_new_file(first_run, port.is_some()) && !offered && session.restore.joining().next().is_none() {
+         let _ = session.execute("file.new", &json!({}));
+     }
+-    if nightly {
+-        // The Launcher keeps the Nightly on the version it installed.
++    if nightly || cfg!(target_os = "macos") {
++        // The Launcher owns Nightly. Anemoia on Mac does not use Craft's binary feed.
+         fig.disable_updates();
+     } else {
+         fig.set_startup_update_check(true);
+diff --git a/apps/figcraft/src/services.rs b/apps/figcraft/src/services.rs
+index 168fcc6..db83e77 100644
+--- a/apps/figcraft/src/services.rs
++++ b/apps/figcraft/src/services.rs
+@@ -33,6 +33,7 @@ pub struct Desktop {
+ /// The settings folder's name in the platform folder, as it always was (the suite keeps existing
+ /// folder names), and craft-settings' app id: `FIGCRAFT_CONFIG_DIR` names another folder.
+ const APP_ID: &str = "FigCraft";
++const SETTINGS_FOLDER: &str = if cfg!(target_os = "macos") { "Anemoia Fig" } else { APP_ID };
+ 
+ /// Where the preferences, recovery copies and installed plugins live ([`settings_dir`]), or the
+ /// Nightly's private profile.
+@@ -68,9 +69,9 @@ fn platform_dir() -> Option<PathBuf> {
+ /// portable keeps its settings; the original stays for an installed app. No platform folder: none.
+ pub(crate) fn settings_dir(probe: &craft_settings::Probe) -> Option<PathBuf> {
+     use craft_settings::{Location, Portable, Rule};
+-    let resolved = craft_settings::paths::resolve(APP_ID, &Portable::DEFAULT, &Location::Auto, probe);
++    let resolved = craft_settings::paths::resolve_named(APP_ID, SETTINGS_FOLDER, &Portable::DEFAULT, &Location::Auto, probe);
+     match (&resolved.rule, &resolved.dir, &probe.platform_config_dir) {
+-        (Rule::Portable, Some(dir), Some(platform)) => seed(dir, &platform.join(APP_ID)),
++        (Rule::Portable, Some(dir), Some(platform)) => seed(dir, &platform.join(SETTINGS_FOLDER)),
+         // The current directory instead: settings would follow wherever the app was started.
+         (Rule::Fallback, ..) => return None,
+         _ => {}
+diff --git a/crates/ui-egui/src/channel.rs b/crates/ui-egui/src/channel.rs
+index bc7c661..967c71f 100644
+--- a/crates/ui-egui/src/channel.rs
++++ b/crates/ui-egui/src/channel.rs
+@@ -31,10 +31,10 @@ pub fn is_nightly() -> bool {
+     channel().nightly
+ }
+ 
+-/// The app's name: the window title, About and the launcher's dialog say "FigCraft Nightly" for
++/// The app's name: the window title, About and the launcher's dialog say "Anemoia Fig Nightly" for
+ /// the Nightly build, so a window is never mistaken for the stable app's.
+ pub fn name() -> &'static str {
+-    if is_nightly() { "FigCraft Nightly" } else { "FigCraft" }
++    if is_nightly() { "Anemoia Fig Nightly" } else { "Anemoia Fig" }
+ }
+ 
+ /// The commit this Nightly was built from, for its About window and a bug report.
+@@ -65,7 +65,7 @@ mod tests {
+     fn without_an_installed_identity_the_app_is_the_stable_one() {
+         // The other tests and the web build never install an identity.
+         assert!(!is_nightly());
+-        assert_eq!(name(), "FigCraft");
++        assert_eq!(name(), "Anemoia Fig");
+         assert_eq!(version(), crate::dialogs::VERSION);
+     }
+ }
+diff --git a/crates/ui-egui/src/framework.rs b/crates/ui-egui/src/framework.rs
+index 6487753..6fcbc96 100644
+--- a/crates/ui-egui/src/framework.rs
++++ b/crates/ui-egui/src/framework.rs
+@@ -34,7 +34,7 @@ use crate::FigApp;
+ pub use craft_ui::shell::embed::before_ui;
+ 
+ /// The id every OS window of the app carries, as the main window's builder sets it.
+-const APP_ID: &str = "ai.storyteller.figcraft";
++const APP_ID: &str = if cfg!(target_os = "macos") { "me.jonathanmjames.anemoia.fig" } else { "ai.storyteller.figcraft" };
+ 
+ /// The scripts of the interface languages, for the font stack.
+ static SCRIPTS: I18nScripts = I18nScripts;
+@@ -75,7 +75,7 @@ pub fn headless_context() -> egui::Context {
+ 
+ /// Who FigCraft is to the framework's dialogs (the update dialogs show its name and icon).
+ pub(crate) fn host() -> Arc<Host> {
+-    let builder = Host::builder(AppInfo { id: "figcraft", name: "FigCraft", version: env!("CARGO_PKG_VERSION") });
++    let builder = Host::builder(AppInfo { id: "figcraft", name: crate::channel::name(), version: env!("CARGO_PKG_VERSION") });
+     #[cfg(not(target_arch = "wasm32"))]
+     let builder = builder.icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.figcraft.png"));
+     Arc::new(builder.build())
+diff --git a/crates/ui-egui/src/theme.rs b/crates/ui-egui/src/theme.rs
+index 4d4b50a..4b72194 100644
+--- a/crates/ui-egui/src/theme.rs
++++ b/crates/ui-egui/src/theme.rs
+@@ -59,12 +59,12 @@ pub struct Tokens {
+ }
+ 
+ /// FigCraft's brand green for solid surfaces.
+-pub const BRAND: Color32 = Color32::from_rgb(0x02, 0xDA, 0x96);
++pub const BRAND: Color32 = Color32::from_rgb(0xA1, 0xE2, 0xE0);
+ /// Contrast-safe green for thin selection outlines and white-on-green labels.
+ /// It reaches 4.5:1 on white and 3:1 on the dark canvas.
+-pub const ACCENT: Color32 = Color32::from_rgb(0x00, 0x87, 0x5F);
++pub const ACCENT: Color32 = Color32::from_rgb(0x23, 0x69, 0x6A);
+ /// Ink on the bright green brand surface (white would not have enough contrast).
+-pub const ACCENT_ON: Color32 = Color32::from_rgb(0x07, 0x35, 0x2A);
++pub const ACCENT_ON: Color32 = Color32::from_rgb(0x22, 0x26, 0x28);
+ /// Id of the canvas overlays' green for this frame ([`set_canvas_page`]).
+ const CANVAS_ACCENT: &str = "figcraft-canvas-accent";
+ 
+@@ -122,12 +122,12 @@ impl Tokens {
+             field: Color32::from_rgb(0xF5, 0xF5, 0xF5),
+             field_hover_border: Color32::from_rgb(0xE6, 0xE6, 0xE6),
+             accent: BRAND,
+-            accent_hover: Color32::from_rgb(0x00, 0xAD, 0x78),
++            accent_hover: Color32::from_rgb(0x8B, 0xD1, 0xCF),
+             accent_on: ACCENT_ON,
+             // Darker green keeps links and labels legible on white and selected rows.
+-            accent_text: Color32::from_rgb(0x00, 0x7A, 0x56),
+-            selected_row: Color32::from_rgb(0xE0, 0xFB, 0xF1),
+-            selected_row_child: Color32::from_rgb(0xF1, 0xFC, 0xF7),
++            accent_text: Color32::from_rgb(0x18, 0x54, 0x55),
++            selected_row: Color32::from_rgb(0xE4, 0xF5, 0xF3),
++            selected_row_child: Color32::from_rgb(0xEF, 0xF9, 0xF8),
+             // A shade darker than the canvas purple: 5.5:1 on white, 4.7:1 on the selected
+             // component row and 5.0:1 on a hovered row (the canvas purple reaches 3.8:1 and 4.1:1).
+             component: Color32::from_rgb(0x86, 0x38, 0xF0),
+@@ -135,7 +135,7 @@ impl Tokens {
+             component_row_child: Color32::from_rgb(0xF8, 0xF4, 0xFF),
+             danger: Color32::from_rgb(0xF2, 0x48, 0x22),
+             success: DEV_READY,
+-            warning: Color32::from_rgb(0xFF, 0xCD, 0x29),
++            warning: Color32::from_rgb(0xF3, 0xA3, 0x3A),
+             guide: Color32::from_rgb(0xF2, 0x48, 0x22),
+             padding_grip: Color32::from_rgb(0xF2, 0x48, 0x8C),
+             padding_grip_border: Color32::WHITE,
+@@ -146,15 +146,15 @@ impl Tokens {
+             menu_text: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+             menu_hover: ACCENT,
+             menu_dim: Color32::from_rgb(0x9A, 0x9A, 0x9A),
+-            focus: Color32::from_rgb(0x00, 0x7A, 0x56),
++            focus: Color32::from_rgb(0x23, 0x69, 0x6A),
+         }
+     }
+ 
+     pub fn dark() -> Self {
+         Self {
+             dark: true,
+-            bg: Color32::from_rgb(0x2C, 0x2C, 0x2C),
+-            panel: Color32::from_rgb(0x2C, 0x2C, 0x2C),
++            bg: Color32::from_rgb(0x22, 0x26, 0x28),
++            panel: Color32::from_rgb(0x2B, 0x30, 0x32),
+             canvas: Color32::from_rgb(0x1E, 0x1E, 0x1E),
+             border: Color32::from_rgb(0x44, 0x44, 0x44),
+             border_strong: Color32::from_rgb(0x55, 0x55, 0x55),
+@@ -168,11 +168,11 @@ impl Tokens {
+             field: Color32::from_rgb(0x38, 0x38, 0x38),
+             field_hover_border: Color32::from_rgb(0x4D, 0x4D, 0x4D),
+             accent: BRAND,
+-            accent_hover: Color32::from_rgb(0x52, 0xE9, 0xB7),
++            accent_hover: Color32::from_rgb(0xBD, 0xF0, 0xED),
+             accent_on: ACCENT_ON,
+-            accent_text: Color32::from_rgb(0x52, 0xE9, 0xB7),
+-            selected_row: Color32::from_rgb(0x16, 0x42, 0x36),
+-            selected_row_child: Color32::from_rgb(0x12, 0x37, 0x2D),
++            accent_text: Color32::from_rgb(0xA1, 0xE2, 0xE0),
++            selected_row: Color32::from_rgb(0x29, 0x4A, 0x4D),
++            selected_row_child: Color32::from_rgb(0x25, 0x3C, 0x3D),
+             // 5.4:1 on the panel, 4.6:1 on the selected component row, 4.5:1 on a hovered row
+             // (the canvas purple reaches 3.1:1 and 2.7:1, #1903).
+             component: Color32::from_rgb(0xD2, 0x7C, 0xFF),
+@@ -180,12 +180,12 @@ impl Tokens {
+             component_row_child: Color32::from_rgb(0x36, 0x2B, 0x47),
+             danger: Color32::from_rgb(0xF2, 0x48, 0x22),
+             success: DEV_READY,
+-            warning: Color32::from_rgb(0xFF, 0xCD, 0x29),
++            warning: Color32::from_rgb(0xF3, 0xA3, 0x3A),
+             guide: Color32::from_rgb(0xF2, 0x48, 0x22),
+             padding_grip: Color32::from_rgb(0xF2, 0x48, 0x8C),
+             padding_grip_border: Color32::WHITE,
+             tab_bar: Color32::from_rgb(0x1E, 0x1E, 0x1E),
+-            tab_active: Color32::from_rgb(0x2C, 0x2C, 0x2C),
++            tab_active: Color32::from_rgb(0x2B, 0x30, 0x32),
+             shadow: Color32::from_black_alpha(90),
+             menu: Color32::from_rgb(0x1E, 0x1E, 0x1E),
+             menu_text: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+diff --git a/packaging/macos/Info.plist.in b/packaging/macos/Info.plist.in
+index e6d8399..debf9bb 100644
+--- a/packaging/macos/Info.plist.in
++++ b/packaging/macos/Info.plist.in
+@@ -7,13 +7,13 @@
+   <key>CFBundleDevelopmentRegion</key>
+   <string>en</string>
+   <key>CFBundleDisplayName</key>
+-  <string>FigCraft</string>
++  <string>Anemoia Fig</string>
+   <key>CFBundleName</key>
+-  <string>FigCraft</string>
++  <string>Anemoia Fig</string>
+   <key>CFBundleExecutable</key>
+   <string>FigCraft</string>
+   <key>CFBundleIdentifier</key>
+-  <string>ai.storyteller.figcraft</string>
++  <string>me.jonathanmjames.anemoia.fig</string>
+   <key>CFBundleInfoDictionaryVersion</key>
+   <string>6.0</string>
+   <key>CFBundlePackageType</key>
+diff --git a/packaging/macos/package.sh b/packaging/macos/package.sh
+index f0d52f1..54f5cd5 100755
+--- a/packaging/macos/package.sh
++++ b/packaging/macos/package.sh
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env bash
+ # Build, sign and (optionally) notarize the macOS release artifacts:
+ #
+-#   $DIST/figcraft-<version>-macos-<arch>.dmg          FigCraft.app on a drag-to-Applications DMG
+-#   $DIST/figcraft-cli-<version>-macos-<arch>.zip      the headless CLI (when apps/figcraft-cli exists)
++#   $DIST/anemoia-fig-<version>-macos-<arch>.dmg          Anemoia Fig.app on a drag-to-Applications DMG
++#   $DIST/anemoia-fig-cli-<version>-macos-<arch>.zip      the headless CLI (when apps/figcraft-cli exists)
+ #
+ # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+ #
+@@ -41,9 +41,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
+ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+ SHORT_VERSION="${VERSION%%-*}"
+ WORK="$CARGO_TARGET_DIR/macos-package"
+-APP="$WORK/FigCraft.app"
+-DMG="$DIST/figcraft-$VERSION-macos-$ARCH.dmg"
+-CLI_ZIP="$DIST/figcraft-cli-$VERSION-macos-$ARCH.zip"
++APP="$WORK/Anemoia Fig.app"
++DMG="$DIST/anemoia-fig-$VERSION-macos-$ARCH.dmg"
++CLI_ZIP="$DIST/anemoia-fig-cli-$VERSION-macos-$ARCH.zip"
+ 
+ NOTARIZE=0
+ if [[ "$IDENTITY" = "-" ]]; then
+@@ -111,7 +111,7 @@ for s in 16 32 128 256 512; do
+ done
+ iconutil -c icns -o "$WORK/FigCraft.icns" "$ICONSET"
+ 
+-# ---- FigCraft.app ------------------------------------------------------------------------------
++# ---- Anemoia Fig.app ------------------------------------------------------------------------------
+ echo "==> assembling $APP"
+ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+ # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+@@ -139,7 +139,7 @@ printf 'APPL????' >"$APP/Contents/PkgInfo"
+ # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
+ # The bundled CLI is nested executable code, signed like the CLI zip's copy before the bundle is sealed.
+ if [[ "$HAS_CLI" = 1 ]]; then
+-  sign --options runtime --identifier ai.storyteller.figcraft-cli "$APP/Contents/MacOS/figcraft-cli"
++  sign --options runtime --identifier me.jonathanmjames.anemoia.fig.cli "$APP/Contents/MacOS/figcraft-cli"
+ fi
+ sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/FigCraft"
+ sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
+@@ -157,7 +157,7 @@ fi
+ echo "==> building $DMG"
+ STAGE="$WORK/dmg"
+ mkdir -p "$STAGE"
+-ditto "$APP" "$STAGE/FigCraft.app"
++ditto "$APP" "$STAGE/Anemoia Fig.app"
+ ln -s /Applications "$STAGE/Applications"
+ create_dmg "$STAGE" "$DMG"
+ sign "$DMG"
+@@ -180,7 +180,7 @@ if [[ "$HAS_CLI" = 1 ]]; then
+   copy_docs "$CLI_DIR"
+   # Same Developer ID and hardened runtime as the app, with an explicit reverse-DNS identifier
+   # (codesign would otherwise use the bare file name).
+-  sign --options runtime --identifier ai.storyteller.figcraft-cli "$CLI_DIR/figcraft-cli"
++  sign --options runtime --identifier me.jonathanmjames.anemoia.fig.cli "$CLI_DIR/figcraft-cli"
+   codesign --verify --strict --verbose=2 "$CLI_DIR/figcraft-cli"
+   rm -f "$CLI_ZIP"
+   ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"

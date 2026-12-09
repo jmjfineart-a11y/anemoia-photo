@@ -1,0 +1,370 @@
+diff --git a/apps/materialcraft/src/main.rs b/apps/materialcraft/src/main.rs
+index bfce1fb..544c49b 100644
+--- a/apps/materialcraft/src/main.rs
++++ b/apps/materialcraft/src/main.rs
+@@ -214,6 +214,12 @@ fn persistence_path() -> Option<std::path::PathBuf> {
+     std::env::var_os("MATERIALCRAFT_NO_PREFS")
+         .map(|_| std::env::temp_dir().join(format!("materialcraft-noprefs-{}.ron", std::process::id())))
+         .or_else(|| std::env::var_os("MATERIALCRAFT_DATA_DIR").filter(|v| !v.is_empty()).map(|dir| std::path::PathBuf::from(dir).join("app.ron")))
++        .or_else(|| {
++            cfg!(target_os = "macos")
++                .then(materialcraft_automation::agents::stable_settings_dir)
++                .flatten()
++                .map(|dir| dir.join("app.ron"))
++        })
+ }
+ 
+ /// Where this launch keeps its settings document, by the same rules as [`persistence_path`]: the private profile for
+@@ -228,7 +234,9 @@ fn settings_location() -> craft_settings::Location {
+     }
+     std::env::var_os("MATERIALCRAFT_DATA_DIR")
+         .filter(|v| !v.is_empty())
+-        .map_or(Location::Auto, |dir| Location::Dir(std::path::PathBuf::from(dir).join("settings")))
++        .map(std::path::PathBuf::from)
++        .or_else(|| cfg!(target_os = "macos").then(materialcraft_automation::agents::stable_settings_dir).flatten())
++        .map_or(Location::Auto, |dir| Location::Dir(dir.join("settings")))
+ }
+ 
+ /// Agents in the open window: while agents may use MaterialCraft (with the suite's `AI-MCP` flag the
+@@ -291,7 +299,7 @@ fn main() {
+     );
+     // Stable keeps eframe's implicit app id, so its saved layout stays where it is; a Nightly
+     // carries its own id so docks, compositor rules and the taskbar list it separately.
+-    if nightly {
++    if nightly || cfg!(target_os = "macos") {
+         viewport = viewport.with_app_id(os_window::app_id());
+     }
+     if let Some(i) = icon() {
+@@ -300,7 +308,7 @@ fn main() {
+     // Scripted runs (agents, tests) set MATERIALCRAFT_NO_PREFS so they neither read nor overwrite the user's saved layout and settings: state goes to a throwaway file
+     let persistence_path = persistence_path();
+     // Without a persistence path eframe wrote `app.ron` in its own folder for the window's name.
+-    let legacy_settings = persistence_path.clone().or_else(|| eframe::storage_dir(os_window::name_for(os_window::identity())).map(|dir| dir.join("app.ron")));
++    let legacy_settings = persistence_path.clone().or_else(|| eframe::storage_dir(os_window::storage_name_for(os_window::identity())).map(|dir| dir.join("app.ron")));
+     let start = materialcraft_ui_egui::StartOptions { frame: Some(window_frame), settings: settings_location(), legacy_settings };
+     let control = args.control;
+     // Throwaway preferences are MATERIALCRAFT_NO_PREFS, not "a persistence path exists": a stable
+@@ -330,7 +338,7 @@ fn main() {
+     let exit_notice = unclean_notice_shown.clone();
+ 
+     let r = eframe::run_native(
+-        os_window::name_for(os_window::identity()),
++        os_window::storage_name_for(os_window::identity()),
+         options,
+         Box::new(move |cc| {
+             let mut app = MaterialCraftApp::new(cc, session, start);
+@@ -381,7 +389,7 @@ mod tests {
+     /// settings in; it looks it up without eframe, so the two must name the same folder.
+     #[test]
+     fn the_cli_looks_for_agents_in_the_apps_settings_folder() {
+-        assert_eq!(materialcraft_automation::agents::stable_settings_dir(), eframe::storage_dir(os_window::name_for(os_window::LaunchIdentity::Stable)));
++        assert_eq!(materialcraft_automation::agents::stable_settings_dir(), eframe::storage_dir(os_window::storage_name_for(os_window::LaunchIdentity::Stable)));
+     }
+ 
+     /// A caller-written `--` separates files; it never becomes one, however many arrive.
+diff --git a/crates/automation/src/agents.rs b/crates/automation/src/agents.rs
+index 3d9ee24..5f8afe1 100644
+--- a/crates/automation/src/agents.rs
++++ b/crates/automation/src/agents.rs
+@@ -64,7 +64,7 @@ pub fn stable_settings_dir() -> Option<PathBuf> {
+     Some(if cfg!(windows) {
+         data.join(APP_NAME).join("data")
+     } else if cfg!(target_os = "macos") {
+-        data.join(APP_NAME)
++        data.join("Anemoia Material")
+     } else {
+         data.join(APP_NAME.to_lowercase())
+     })
+diff --git a/crates/ui-egui/src/appearance.rs b/crates/ui-egui/src/appearance.rs
+index 749c4e2..301e03b 100644
+--- a/crates/ui-egui/src/appearance.rs
++++ b/crates/ui-egui/src/appearance.rs
+@@ -1,6 +1,6 @@
+ //! The app's look as the framework resolves it: theme defaults, the root environment and the interface fonts.
+ 
+-use craft_theme::{AppDefaults, AppSizes, ComponentSet, ModeChoice, Size, ThemeId, ThemePair};
++use craft_theme::{AppDefaults, AppSizes, ColorToken, ComponentSet, ModeChoice, Rgba, Size, ThemeDef, ThemeId, ThemePair};
+ use craft_ui::fonts::{FontRef, I18nScripts, Stack, UiFonts};
+ use craft_ui::runtime::env::{RootEnv, Scale};
+ use std::sync::{Arc, LazyLock};
+@@ -26,6 +26,38 @@ fn app_sizes() -> &'static Arc<AppSizes> {
+     &SIZES
+ }
+ 
++/// The default theme adapts the suite's widget geometry and sizes to Anemoia.
++fn anemoia_theme() -> Option<&'static Arc<ThemeDef>> {
++    static THEME: LazyLock<Option<Arc<ThemeDef>>> = LazyLock::new(|| {
++        let mut theme = craft_theme::builtins().iter().find(|theme| theme.id.as_str() == ARTCRAFT)?.clone();
++        theme.id = ThemeId::parse("anemoia.material").ok()?;
++        theme.name = "Anemoia".to_string();
++        let teal = Rgba::rgb(0xa1, 0xe2, 0xe0);
++        let charcoal = Rgba::rgb(0x22, 0x26, 0x28);
++        theme.seeds.neutral = charcoal;
++        theme.seeds.accent = teal;
++        theme.seeds.status.warn = Rgba::rgb(0xf3, 0xa3, 0x3a);
++        theme.pins.light.colors.extend([
++            (ColorToken::AccentSolid, Rgba::rgb(0x23, 0x69, 0x6a)),
++            (ColorToken::AccentSoft, Rgba::rgb(0xd6, 0xf1, 0xee)),
++            (ColorToken::StateSelected, Rgba::rgb(0xd6, 0xf1, 0xee)),
++        ]);
++        theme.pins.dark.colors.extend([
++            (ColorToken::AccentSolid, teal),
++            (ColorToken::AccentSoft, Rgba::rgb(0x32, 0x53, 0x55)),
++            (ColorToken::StateSelected, Rgba::rgb(0x29, 0x4a, 0x4d)),
++            (ColorToken::SurfaceBackground, charcoal),
++            (ColorToken::SurfaceChrome, charcoal),
++            (ColorToken::SurfacePanel, Rgba::rgb(0x2b, 0x30, 0x32)),
++            (ColorToken::SurfaceRaised, Rgba::rgb(0x34, 0x3a, 0x3c)),
++            (ColorToken::SurfaceSunken, Rgba::rgb(0x25, 0x2a, 0x2c)),
++            (ColorToken::TextOnAccent, charcoal),
++        ]);
++        Some(Arc::new(theme))
++    });
++    THEME.as_ref()
++}
++
+ /// What MaterialCraft shows where the suite has chosen nothing: the ArtCraft theme in both slots, dark, compact.
+ pub(crate) fn app_defaults() -> AppDefaults {
+     AppDefaults {
+@@ -66,6 +98,10 @@ pub(crate) fn root_env(prefs: &Prefs) -> RootEnv {
+     let id = if mode == ModeChoice::Light { pair.light } else { pair.dark };
+     let mut root =
+         RootEnv::new().theme(id).mode(mode).density(choice.size.unwrap_or(defaults.size)).scale(Scale::new(prefs.ui_scale)).accents(prefs.accent.seeds());
++    // An explicit suite theme or a saved accent still takes precedence.
++    if choice.theme.is_none() && prefs.accent == crate::theme::Accent::Anemoia && let Some(theme) = anemoia_theme() {
++        root = root.library_theme(Arc::clone(theme)).accents(None);
++    }
+     root.sizes = app_sizes().clone();
+     // App shortcuts repeat while held, as a held zoom key keeps zooming.
+     root.shortcuts_repeat = true;
+diff --git a/crates/ui-egui/src/os_window.rs b/crates/ui-egui/src/os_window.rs
+index a8b5e48..294a1a4 100644
+--- a/crates/ui-egui/src/os_window.rs
++++ b/crates/ui-egui/src/os_window.rs
+@@ -2,7 +2,7 @@
+ //! selects the identity before any window exists; nothing outside the Launcher protocol can.
+ 
+ /// Matches the stable `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
+-pub const APP_ID: &str = "ai.storyteller.materialcraft";
++pub const APP_ID: &str = if cfg!(target_os = "macos") { "me.jonathanmjames.anemoia.material" } else { "ai.storyteller.materialcraft" };
+ 
+ /// Immutable startup identity. The desktop selects it before any UI service is created.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -41,6 +41,15 @@ pub fn app_id() -> &'static str {
+ 
+ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+     match identity {
++        LaunchIdentity::Stable => "Anemoia Material",
++        LaunchIdentity::NightlyV1 => "Anemoia Material Nightly",
++    }
++}
++
++/// Keep the upstream preferences and automation lookup names independent of the window title.
++pub const fn storage_name_for(identity: LaunchIdentity) -> &'static str {
++    match identity {
++        LaunchIdentity::Stable if cfg!(target_os = "macos") => "Anemoia Material",
+         LaunchIdentity::Stable => "MaterialCraft",
+         LaunchIdentity::NightlyV1 => "MaterialCraft Nightly",
+     }
+diff --git a/crates/ui-egui/src/preference/general_page.rs b/crates/ui-egui/src/preference/general_page.rs
+index a9ceaa1..47e4636 100644
+--- a/crates/ui-egui/src/preference/general_page.rs
++++ b/crates/ui-egui/src/preference/general_page.rs
+@@ -26,7 +26,7 @@ const PREVIEW: &str = "general.previewSize";
+ const BRIGHTNESS_IDS: [&str; 4] = ["0", "1", "2", "3"];
+ const ACCENT: &str = "general.accent";
+ /// The Accent color options' ids, in the order of `Accent::ALL`: the names the settings file stores.
+-const ACCENT_IDS: [&str; 8] = ["cyan", "copper", "coral", "blue", "violet", "green", "amber", "pink"];
++const ACCENT_IDS: [&str; 9] = ["anemoia", "cyan", "copper", "coral", "blue", "violet", "green", "amber", "pink"];
+ 
+ /// The most undo steps the history slider reaches
+ const MAX_UNDO_STEPS: f64 = 10_000.0;
+diff --git a/crates/ui-egui/src/theme.rs b/crates/ui-egui/src/theme.rs
+index 076c4dc..34f3e51 100644
+--- a/crates/ui-egui/src/theme.rs
++++ b/crates/ui-egui/src/theme.rs
+@@ -21,6 +21,8 @@ pub enum Brightness {
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub enum Accent {
++    #[default]
++    Anemoia,
+     Copper,
+     Coral,
+     Blue,
+@@ -29,18 +31,18 @@ pub enum Accent {
+     Amber,
+     Pink,
+     /// An unknown value (a newer settings file) loads as this (serde wants it last).
+-    #[default]
+     #[serde(other)]
+     Cyan,
+ }
+ 
+ impl Accent {
+     /// The choices in the order the Preferences list shows them.
+-    pub const ALL: [Accent; 8] = [Accent::Cyan, Accent::Copper, Accent::Coral, Accent::Blue, Accent::Violet, Accent::Green, Accent::Amber, Accent::Pink];
++    pub const ALL: [Accent; 9] = [Accent::Anemoia, Accent::Cyan, Accent::Copper, Accent::Coral, Accent::Blue, Accent::Violet, Accent::Green, Accent::Amber, Accent::Pink];
+ 
+     /// The English label (translated where it is shown).
+     pub fn label(self) -> &'static str {
+         match self {
++            Accent::Anemoia => "Anemoia",
+             Accent::Cyan => "Cyan",
+             Accent::Copper => "Copper",
+             Accent::Coral => "Coral",
+@@ -63,6 +65,8 @@ impl Accent {
+     /// with white lettering. Cyan is MaterialCraft's own; the others are VectorCraft's.
+     pub(crate) fn colors(self, dark: bool) -> (Color32, Color32) {
+         let (a, strong) = match (self, dark) {
++            (Accent::Anemoia, true) => (0xa1e2e0, 0x23696a),
++            (Accent::Anemoia, false) => (0x185455, 0x23696a),
+             // The app icon's teal (#178a9c, assets/app-icon/materialcraft.svg).
+             (Accent::Cyan, true) => (0x4cc6de, 0x178a9c),
+             (Accent::Cyan, false) => (0x0e7489, 0x13788f),
+@@ -148,8 +152,8 @@ impl Tokens {
+     pub fn for_brightness(b: Brightness) -> Self {
+         let base = Tokens {
+             dark: true,
+-            chrome: hex(0x0b0d12),
+-            panel: hex(0x181b22),
++            chrome: hex(0x222628),
++            panel: hex(0x2b3032),
+             row: hex(0x13161c),
+             row_hover: hex(0x262b35),
+             row_selected: hex(0x3a2a2c),
+@@ -166,7 +170,7 @@ impl Tokens {
+             button_border: hex(0x4a5363),
+             tool_active: hex(0x2f3541),
+             danger: hex(0xe0554a),
+-            warning: hex(0xe0b040),
++            warning: hex(0xf3a33a),
+             viewport: hex(0x2a2a2a),
+             viewport_text: hex(0x969696),
+             viewport_accent: hex(0x4cc6de),
+diff --git a/crates/ui-egui/src/updates_ui.rs b/crates/ui-egui/src/updates_ui.rs
+index 3a0ed9a..1e13633 100644
+--- a/crates/ui-egui/src/updates_ui.rs
++++ b/crates/ui-egui/src/updates_ui.rs
+@@ -21,7 +21,7 @@ pub(crate) struct Runtime {
+ 
+ impl Default for Runtime {
+     fn default() -> Self {
+-        let updater = crate::os_window::stable_services_for(crate::os_window::identity())
++        let updater = (cfg!(any(test, not(target_os = "macos"))) && crate::os_window::stable_services_for(crate::os_window::identity()))
+             .then(|| Updater::new(&crate::UPDATE_APP, materialcraft_engine::VERSION).with_translator(translate));
+         Self { updater, startup_check: false, check_requested: false, repaint: None, held_check: None }
+     }
+@@ -47,7 +47,7 @@ impl MaterialCraftApp {
+ /// Help > Check for updates: the next frame starts a check whose outcome the result dialog shows
+ pub(crate) fn check(app: &mut MaterialCraftApp) {
+     if app.updates_rt.updater.is_none() {
+-        app.toast(crate::i18n::tr("Updates are managed by ArtCraft Launcher"), false);
++        app.toast("This build does not install Craft updates.", false);
+         return;
+     }
+     app.updates_rt.check_requested = true;
+diff --git a/crates/ui-egui/src/user_directory.rs b/crates/ui-egui/src/user_directory.rs
+index 534c84f..d29a2f3 100644
+--- a/crates/ui-egui/src/user_directory.rs
++++ b/crates/ui-egui/src/user_directory.rs
+@@ -14,5 +14,6 @@ pub fn user_dir(sub: &str) -> std::path::PathBuf {
+         return std::path::PathBuf::from(root).join(sub);
+     }
+     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_else(|_| ".".into());
+-    std::path::Path::new(&home).join("Documents").join("MaterialCraft").join(sub)
++    let folder = if cfg!(target_os = "macos") { "Anemoia Material" } else { "MaterialCraft" };
++    std::path::Path::new(&home).join("Documents").join(folder).join(sub)
+ }
+diff --git a/packaging/macos/Info.plist.in b/packaging/macos/Info.plist.in
+index 31f9ac4..96363eb 100644
+--- a/packaging/macos/Info.plist.in
++++ b/packaging/macos/Info.plist.in
+@@ -7,13 +7,13 @@
+   <key>CFBundleDevelopmentRegion</key>
+   <string>en</string>
+   <key>CFBundleDisplayName</key>
+-  <string>MaterialCraft</string>
++  <string>Anemoia Material</string>
+   <key>CFBundleName</key>
+-  <string>MaterialCraft</string>
++  <string>Anemoia Material</string>
+   <key>CFBundleExecutable</key>
+   <string>MaterialCraft</string>
+   <key>CFBundleIdentifier</key>
+-  <string>ai.storyteller.materialcraft</string>
++  <string>me.jonathanmjames.anemoia.material</string>
+   <key>CFBundleInfoDictionaryVersion</key>
+   <string>6.0</string>
+   <key>CFBundlePackageType</key>
+diff --git a/packaging/macos/package.sh b/packaging/macos/package.sh
+index 4863061..7f0887c 100755
+--- a/packaging/macos/package.sh
++++ b/packaging/macos/package.sh
+@@ -1,9 +1,9 @@
+ #!/usr/bin/env bash
+ # Build, sign and (optionally) notarize the macOS release artifacts:
+ #
+-#   $DIST/materialcraft-<version>-macos-<arch>.dmg          MaterialCraft.app on a drag-to-Applications DMG
++#   $DIST/anemoia-material-<version>-macos-<arch>.dmg          Anemoia Material.app on a drag-to-Applications DMG
+ #                                                           (the CLI inside too: Contents/MacOS/materialcraft-cli)
+-#   $DIST/materialcraft-cli-<version>-macos-<arch>.zip      the headless CLI
++#   $DIST/anemoia-material-cli-<version>-macos-<arch>.zip      the headless CLI
+ #
+ # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+ #
+@@ -40,9 +40,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
+ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+ SHORT_VERSION="${VERSION%%-*}"
+ WORK="$CARGO_TARGET_DIR/macos-package"
+-APP="$WORK/MaterialCraft.app"
+-DMG="$DIST/materialcraft-$VERSION-macos-$ARCH.dmg"
+-CLI_ZIP="$DIST/materialcraft-cli-$VERSION-macos-$ARCH.zip"
++APP="$WORK/Anemoia Material.app"
++DMG="$DIST/anemoia-material-$VERSION-macos-$ARCH.dmg"
++CLI_ZIP="$DIST/anemoia-material-cli-$VERSION-macos-$ARCH.zip"
+ 
+ NOTARIZE=0
+ if [[ "$IDENTITY" = "-" ]]; then
+@@ -98,7 +98,7 @@ notarize() {
+   fi
+ }
+ 
+-# ---- MaterialCraft.app ----------------------------------------------------------------------------
++# ---- Anemoia Material.app ----------------------------------------------------------------------------
+ echo "==> assembling $APP"
+ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+ # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+@@ -118,7 +118,7 @@ copy_docs "$APP/Contents/Resources"
+ # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
+ # The bundled CLI is nested executable code, signed as the standalone CLI is (its own identifier,
+ # hardened runtime), before the app's executable and the bundle are sealed.
+-sign --options runtime --identifier ai.storyteller.materialcraft-cli "$APP/Contents/MacOS/materialcraft-cli"
++sign --options runtime --identifier me.jonathanmjames.anemoia.material.cli "$APP/Contents/MacOS/materialcraft-cli"
+ sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/MaterialCraft"
+ sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
+ codesign --verify --strict --deep --verbose=2 "$APP"
+@@ -135,12 +135,12 @@ fi
+ echo "==> building $DMG"
+ STAGE="$WORK/dmg"
+ mkdir -p "$STAGE"
+-ditto "$APP" "$STAGE/MaterialCraft.app"
++ditto "$APP" "$STAGE/Anemoia Material.app"
+ ln -s /Applications "$STAGE/Applications"
+ rm -f "$DMG" "$WORK/raw.dmg"
+ # makehybrid + convert builds the image without attaching a device, unlike `create -srcfolder`,
+ # which is flaky on CI runners ("Resource busy") and hangs in sandboxed sessions.
+-hdiutil makehybrid -hfs -hfs-volume-name "MaterialCraft $VERSION" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
++hdiutil makehybrid -hfs -hfs-volume-name "Anemoia Material $VERSION" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
+ hdiutil convert "$WORK/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
+ rm -f "$WORK/raw.dmg"
+ sign "$DMG"
+@@ -160,7 +160,7 @@ cp "$WORK/bin/materialcraft-cli" "$CLI_DIR/"
+ copy_docs "$CLI_DIR"
+ # Same Developer ID and hardened runtime as the app, with an explicit reverse-DNS identifier
+ # (codesign would otherwise use the bare file name).
+-sign --options runtime --identifier ai.storyteller.materialcraft-cli "$CLI_DIR/materialcraft-cli"
++sign --options runtime --identifier me.jonathanmjames.anemoia.material.cli "$CLI_DIR/materialcraft-cli"
+ codesign --verify --strict --verbose=2 "$CLI_DIR/materialcraft-cli"
+ rm -f "$CLI_ZIP"
+ ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"

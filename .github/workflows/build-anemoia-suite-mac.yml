@@ -1,0 +1,52 @@
+name: Build one Anemoia suite app for Mac
+on:
+  push:
+    branches: [main]
+    paths: [suite/queue.txt]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Suite app ID from suite/source-index.json, except photo
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: anemoia-suite-mac-test
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    if: "${{ !github.event.repository.private }}"
+    runs-on: macos-26
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      REQUESTED_APP: ${{ inputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and verify the requested app
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$REQUESTED_APP"
+          if [[ -z "$app" ]]; then IFS= read -r app < suite/queue.txt; fi
+          [[ "$app" =~ ^[a-z]+$ && "$app" != photo ]]
+          echo "ANEMOIA_SUITE_APP=$app" >> "$GITHUB_ENV"
+          bash suite/package-mac.sh "$app" "$RUNNER_TEMP/anemoia-source" "$RUNNER_TEMP/anemoia-test"
+      - name: Save the verified image as an unpublished draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/anemoia-test/*-macos-aarch64.dmg)
+          [[ ${#files[@]} -eq 1 ]]
+          image="${files[0]}"
+          tag="mac-test-${ANEMOIA_SUITE_APP}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" "$image" "$image.sha256" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "Anemoia Mac test: $ANEMOIA_SUITE_APP" --notes "Private draft test image. Verified ad hoc bundle signature, Apple Silicon executable and disk image on a hosted Mac. This does not imply GUI or format compatibility testing."

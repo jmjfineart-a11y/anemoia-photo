@@ -1,0 +1,284 @@
+{
+  "apps": [
+    {
+      "id": "photo",
+      "name": "Anemoia Photo",
+      "upstream_name": "photocraft",
+      "version": "v0.24.3",
+      "commit": "618d1b93812fb266ce4be52c345dc55b2d26bccd",
+      "source": "https://github.com/storytold/photocraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/photocraft/blob/v0.24.3/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/photocraft/blob/v0.24.3/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/photocraft/blob/v0.24.3/NOTICE",
+        "licenses": "https://github.com/storytold/photocraft/tree/v0.24.3/licenses"
+      },
+      "status": "separate_photo_kit",
+      "photo_kit": "Anemoia_Photo_Mac_Build_Kit.zip",
+      "reference_installer_version": "v0.24.4"
+    },
+    {
+      "id": "vector",
+      "name": "Anemoia Vector",
+      "upstream_name": "vectorcraft",
+      "version": "v0.25.3",
+      "commit": "c390b247d77ec5ee50ac5e2bde6acb41c7fa8b9d",
+      "source": "https://github.com/storytold/vectorcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/vectorcraft/blob/v0.25.3/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/vectorcraft/blob/v0.25.3/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/vectorcraft/blob/v0.25.3/NOTICE",
+        "licenses": "https://github.com/storytold/vectorcraft/tree/v0.25.3/licenses"
+      },
+      "status": "patch_checked",
+      "patch": "patches/vectorcraft.patch",
+      "patch_sha256": "78d9ceea2e983742d65c7453622640daa1a40a12c3097c4527f6033ff6a4dd1e"
+    },
+    {
+      "id": "film",
+      "name": "Anemoia Film",
+      "upstream_name": "filmcraft",
+      "version": "v0.21.1",
+      "commit": "b2853f13f27f3bafdaf96666f9c5f121bf98f7df",
+      "source": "https://github.com/storytold/filmcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/filmcraft/blob/v0.21.1/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/filmcraft/blob/v0.21.1/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/filmcraft/blob/v0.21.1/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/filmcraft.patch",
+      "patch_sha256": "ace6b74493565cee01745fb7a31037c7adc5d1bf3fb2ac1bf7f5c7107db20836"
+    },
+    {
+      "id": "light",
+      "name": "Anemoia Light",
+      "upstream_name": "lightcraft",
+      "version": "v0.22.0",
+      "commit": "84fad67b66816941bd8b35adf86f60ec5155413c",
+      "source": "https://github.com/storytold/lightcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/lightcraft/blob/v0.22.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/lightcraft/blob/v0.22.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/lightcraft/blob/v0.22.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/lightcraft.patch",
+      "patch_sha256": "d4ea4ccd157e1c57d6065309d711c71f6240e392730a49af82fe87c85910feff"
+    },
+    {
+      "id": "pdf",
+      "name": "Anemoia PDF",
+      "upstream_name": "pdfcraft",
+      "version": "v0.23.2",
+      "commit": "1955e5635f37405e001a086eb00f06762d3296a7",
+      "source": "https://github.com/storytold/pdfcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/pdfcraft/blob/v0.23.2/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/pdfcraft/blob/v0.23.2/LICENSE-MIT",
+        "LICENSES.toml": "https://github.com/storytold/pdfcraft/blob/v0.23.2/LICENSES.toml",
+        "NOTICE": "https://github.com/storytold/pdfcraft/blob/v0.23.2/NOTICE",
+        "licenses": "https://github.com/storytold/pdfcraft/tree/v0.23.2/licenses"
+      },
+      "status": "patch_checked",
+      "patch": "patches/pdfcraft.patch",
+      "patch_sha256": "6aba35ae2bc2f038a8f65fb6926383292ba386403cd536fbaff318fd1c53775e"
+    },
+    {
+      "id": "effect",
+      "name": "Anemoia Effect",
+      "upstream_name": "effectcraft",
+      "version": "v0.26.0",
+      "commit": "c9339144c4ed1c5fc58292273b1c2c81c6116b58",
+      "source": "https://github.com/storytold/effectcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/effectcraft/blob/v0.26.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/effectcraft/blob/v0.26.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/effectcraft/blob/v0.26.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/effectcraft.patch",
+      "patch_sha256": "a339375ef9256a8c4b1959c5104633f49e85a3d580d3003eaf55e32e982d223a"
+    },
+    {
+      "id": "ani",
+      "name": "Anemoia Ani",
+      "upstream_name": "anicraft",
+      "version": "v0.3.0",
+      "commit": "e2e8a68d6791d088553fb295d6820f2eb72015b7",
+      "source": "https://github.com/storytold/anicraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/anicraft/blob/v0.3.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/anicraft/blob/v0.3.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/anicraft/blob/v0.3.0/NOTICE",
+        "licenses": "https://github.com/storytold/anicraft/tree/v0.3.0/licenses"
+      },
+      "status": "patch_checked",
+      "patch": "patches/anicraft.patch",
+      "patch_sha256": "9c81e742ac00c2bcfe66e3c04bd2280d6e58c59939a00301f5a2eef41c739fe1"
+    },
+    {
+      "id": "design",
+      "name": "Anemoia Design",
+      "upstream_name": "designcraft",
+      "version": "v0.22.0",
+      "commit": "d1cedf0989c950dabd1204e6e343b40510f42feb",
+      "source": "https://github.com/storytold/designcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/designcraft/blob/v0.22.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/designcraft/blob/v0.22.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/designcraft/blob/v0.22.0/NOTICE",
+        "licenses": "https://github.com/storytold/designcraft/tree/v0.22.0/licenses"
+      },
+      "status": "patch_checked",
+      "patch": "patches/designcraft.patch",
+      "patch_sha256": "18e4edbaca469301eaa4ab62351b12c63f5b33ab7c7ae213b2b92b8b07bbb382"
+    },
+    {
+      "id": "fig",
+      "name": "Anemoia Fig",
+      "upstream_name": "figcraft",
+      "version": "v0.20.0",
+      "commit": "7caa0f2a188a0ce83e7d50562dfff50d81705d20",
+      "source": "https://github.com/storytold/figcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/figcraft/blob/v0.20.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/figcraft/blob/v0.20.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/figcraft/blob/v0.20.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/figcraft.patch",
+      "patch_sha256": "45d848376ab5ec0f66f28c3add750ee045ee13acd6fd6166666470ef66317f8c"
+    },
+    {
+      "id": "texture",
+      "name": "Anemoia Texture",
+      "upstream_name": "texturecraft",
+      "version": "v0.7.2",
+      "commit": "49d74b4ef81a6beb263d30ce4526777a29dc33cc",
+      "source": "https://github.com/storytold/texturecraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/texturecraft/blob/v0.7.2/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/texturecraft/blob/v0.7.2/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/texturecraft/blob/v0.7.2/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/texturecraft.patch",
+      "patch_sha256": "b074d1e1b781419e8701137ccb330ae31a402743be1dc865f45fa9ee584434b3"
+    },
+    {
+      "id": "material",
+      "name": "Anemoia Material",
+      "upstream_name": "materialcraft",
+      "version": "v0.5.0",
+      "commit": "c913d46dd0d04061be13b885212dc366e6a89123",
+      "source": "https://github.com/storytold/materialcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/materialcraft/blob/v0.5.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/materialcraft/blob/v0.5.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/materialcraft/blob/v0.5.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/materialcraft.patch",
+      "patch_sha256": "914f578c235020b16895f7be667ff600c561fa69c82bb28f56a8036fbac01b40"
+    },
+    {
+      "id": "sound",
+      "name": "Anemoia Sound",
+      "upstream_name": "soundcraft",
+      "version": "v0.21.0",
+      "commit": "8e700934fd37f74377b21d8625329ac517012e54",
+      "source": "https://github.com/storytold/soundcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/soundcraft/blob/v0.21.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/soundcraft/blob/v0.21.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/soundcraft/blob/v0.21.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/soundcraft.patch",
+      "patch_sha256": "33bbdeca5cefe13fea642de26e12bf222354216087ca53d596e9950e3633060c"
+    },
+    {
+      "id": "word",
+      "name": "Anemoia Word",
+      "upstream_name": "wordcraft",
+      "version": "v0.21.0",
+      "commit": "261c6192c03d90fe6de6ca2ccd4beae37f865159",
+      "source": "https://github.com/storytold/wordcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/wordcraft/blob/v0.21.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/wordcraft/blob/v0.21.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/wordcraft/blob/v0.21.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/wordcraft.patch",
+      "patch_sha256": "1a64043febae8bf56fbe833b3fa00940eae13c41437c0e45a7f15fd607889fb6"
+    },
+    {
+      "id": "deck",
+      "name": "Anemoia Deck",
+      "upstream_name": "deckcraft",
+      "version": "v0.20.0",
+      "commit": "99f845c691382f9d6e38d224cd19b617ac49096d",
+      "source": "https://github.com/storytold/deckcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/deckcraft/blob/v0.20.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/deckcraft/blob/v0.20.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/deckcraft/blob/v0.20.0/NOTICE",
+        "licenses": "https://github.com/storytold/deckcraft/tree/v0.20.0/licenses"
+      },
+      "status": "patch_checked",
+      "patch": "patches/deckcraft.patch",
+      "patch_sha256": "ad91ed7fab4f1f9f4c8a676df014f0732adcbcbd2a46733a13f06cc83303f07f"
+    },
+    {
+      "id": "cad",
+      "name": "Anemoia CAD",
+      "upstream_name": "cadcraft",
+      "version": "v0.21.0",
+      "commit": "8c0f7658a3cadea9c9b303bd1cc80b5108328bc6",
+      "source": "https://github.com/storytold/cadcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/cadcraft/blob/v0.21.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/cadcraft/blob/v0.21.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/cadcraft/blob/v0.21.0/NOTICE",
+        "licenses": "https://github.com/storytold/cadcraft/tree/v0.21.0/licenses"
+      },
+      "status": "patch_checked",
+      "patch": "patches/cadcraft.patch",
+      "patch_sha256": "62472f9d5bf3c83d56cb410de1a9152ceeca1bf02ca9af26a36073c2cad133c7"
+    },
+    {
+      "id": "grid",
+      "name": "Anemoia Grid",
+      "upstream_name": "gridcraft",
+      "version": "v0.20.0",
+      "commit": "fc9fd456b70041e7beced6d295085b83349c3ea3",
+      "source": "https://github.com/storytold/gridcraft",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/gridcraft/blob/v0.20.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/gridcraft/blob/v0.20.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/gridcraft/blob/v0.20.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/gridcraft.patch",
+      "patch_sha256": "e3e7eacd11965d971b9a0c3553822edfbb611ecaa23cec60ae112144839b00e9"
+    },
+    {
+      "id": "anything",
+      "name": "Anemoia Anything",
+      "upstream_name": "craft-anything",
+      "version": "v0.7.0",
+      "commit": "147ae6fec8af767c5e90dc190794c2610431d52e",
+      "source": "https://github.com/storytold/craft-anything",
+      "license_files": {
+        "LICENSE-APACHE": "https://github.com/storytold/craft-anything/blob/v0.7.0/LICENSE-APACHE",
+        "LICENSE-MIT": "https://github.com/storytold/craft-anything/blob/v0.7.0/LICENSE-MIT",
+        "NOTICE": "https://github.com/storytold/craft-anything/blob/v0.7.0/NOTICE"
+      },
+      "status": "patch_checked",
+      "patch": "patches/craft-anything.patch",
+      "patch_sha256": "b6469c07d1f7b8a49ee4970885999338930b7969355a2f69d225385259b1e027"
+    }
+  ]
+}

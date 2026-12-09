@@ -1,0 +1,547 @@
+diff --git a/apps/cadcraft/src/env.rs b/apps/cadcraft/src/env.rs
+index 6af615a..ea09528 100644
+--- a/apps/cadcraft/src/env.rs
++++ b/apps/cadcraft/src/env.rs
+@@ -159,9 +159,9 @@ mod tests {
+         std::fs::create_dir_all(&exe).unwrap();
+         std::fs::write(exe.join("portable.txt"), "").unwrap();
+         let vars = Env::from_vars_and_exe(env(&[("APPDATA", "/profile")]), Some(&exe));
+-        assert_eq!(vars.config_dir, Some(exe.join("CADCraftData")));
++        assert_eq!(vars.config_dir, Some(exe.join("AnemoiaCADData")));
+         let storage_file = vars.portable_storage_file.unwrap();
+-        assert_eq!(storage_file, exe.join("CADCraftData").join("app.ron"));
++        assert_eq!(storage_file, exe.join("AnemoiaCADData").join("app.ron"));
+         assert_eq!(storage_file.parent(), vars.config_dir.as_deref());
+         std::fs::write(&storage_file, r#"{"window":"saved window state"}"#).unwrap();
+         let restarted = Env::from_vars_and_exe(env(&[("APPDATA", "/profile")]), Some(&exe));
+@@ -179,7 +179,7 @@ mod tests {
+             let vars = Env::from_vars_and_exe(env(&[(CONFIG_DIR, value)]), Some(&exe));
+             assert_eq!(vars.config_dir, (!value.trim().is_empty()).then(|| PathBuf::from(value)));
+             assert_eq!(vars.portable_storage_file, None);
+-            assert!(!exe.join("CADCraftData").exists());
++            assert!(!exe.join("AnemoiaCADData").exists());
+         }
+         std::fs::remove_dir_all(exe).unwrap();
+     }
+diff --git a/apps/cadcraft/src/main.rs b/apps/cadcraft/src/main.rs
+index c090937..e6337d5 100644
+--- a/apps/cadcraft/src/main.rs
++++ b/apps/cadcraft/src/main.rs
+@@ -470,18 +470,7 @@ fn main() -> eframe::Result {
+     cadcraft_io::dwg_worker::use_own_worker();
+     // First, so every start-up record is captured; see `logging`.
+     let logger = logging::install();
+-    // The update helper relaunches this binary after a self-update; it runs and exits here. A
+-    // nightly build is updated by the Launcher only, so it never finishes a stable helper.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    if !is_nightly()
+-        && let Some(done) = craft_update::self_update::finish(&cadcraft_ui_egui::UPDATE_APP, &arguments)
+-    {
+-        if let Err(e) = done {
+-            eprintln!("CADCraft update helper failed: {e}");
+-            std::process::exit(1);
+-        }
+-        return Ok(());
+-    }
++    // Upstream update helpers are intentionally disabled for the Anemoia build.
+     // `--help` and `--version` print to standard output and exit 0. A usage error (an unknown or
+     // repeated flag, a missing or bad value, a bad CADCRAFT_CONTROL_PORT) names the argument on
+     // standard error and exits 2 before the window opens.
+@@ -660,10 +649,6 @@ fn main() -> eframe::Result {
+             // Autosave files (SAVEFILEPATH) default to `<settings dir>/autosave`.
+             if let Some(dir) = &vars.config_dir {
+                 app.enable_autosave(&dir.join("autosave"));
+-                // A nightly build is updated by the Launcher, never by the app's own update check.
+-                if !is_nightly() {
+-                    app.enable_update_check();
+-                }
+                 // Startup LISP (acad.lsp, acaddoc.lsp) is read from `<settings>/support`; the
+                 // folder is made so it is there to put them in.
+                 let support = dir.join("support");
+diff --git a/apps/cadcraft/src/portable.rs b/apps/cadcraft/src/portable.rs
+index d3d9153..40d1f25 100644
+--- a/apps/cadcraft/src/portable.rs
++++ b/apps/cadcraft/src/portable.rs
+@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
+ pub(crate) const PORTABLE_MARKER: &str = "portable.txt";
+ 
+ /// The settings folder a portable copy keeps beside the executable.
+-pub(crate) const PORTABLE_DATA_DIR: &str = "CADCraftData";
++pub(crate) const PORTABLE_DATA_DIR: &str = "AnemoiaCADData";
+ 
+ /// The marker path, when `dir` holds a marker file (not a directory of that name).
+ pub(crate) fn portable_marker(dir: &Path) -> Option<PathBuf> {
+@@ -65,7 +65,7 @@ mod tests {
+         assert_eq!(directory_in(&temp.0).unwrap(), None);
+         std::fs::create_dir(temp.0.join("portable.txt")).unwrap();
+         assert_eq!(directory_in(&temp.0).unwrap(), None);
+-        assert!(!temp.0.join("CADCraftData").exists());
++        assert!(!temp.0.join("AnemoiaCADData").exists());
+     }
+ 
+     #[test]
+@@ -73,7 +73,7 @@ mod tests {
+         let temp = Temp::new("settings-é");
+         std::fs::write(temp.0.join("portable.txt"), "").unwrap();
+         let data = directory_in(&temp.0).unwrap().unwrap();
+-        assert_eq!(data, temp.0.join("CADCraftData"));
++        assert_eq!(data, temp.0.join("AnemoiaCADData"));
+         assert_eq!(std::fs::read_dir(&data).unwrap().count(), 0);
+         std::fs::write(data.join("workspace.json"), "existing settings").unwrap();
+         assert_eq!(directory_in(&temp.0).unwrap(), Some(data.clone()));
+@@ -84,7 +84,7 @@ mod tests {
+     fn blocked_data_folder_is_an_error() {
+         let temp = Temp::new("blocked");
+         std::fs::write(temp.0.join("portable.txt"), "").unwrap();
+-        std::fs::write(temp.0.join("CADCraftData"), "a file blocks the directory").unwrap();
++        std::fs::write(temp.0.join("AnemoiaCADData"), "a file blocks the directory").unwrap();
+         assert!(directory_in(&temp.0).is_err());
+     }
+ 
+diff --git a/apps/cadcraft/src/profile_root.rs b/apps/cadcraft/src/profile_root.rs
+index 71c65f3..e10d26b 100644
+--- a/apps/cadcraft/src/profile_root.rs
++++ b/apps/cadcraft/src/profile_root.rs
+@@ -118,6 +118,9 @@ fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>,
+                     roots.push(absolute(PathBuf::from(base), key)?.join("ArtCraft").join("CADCraft"));
+                 }
+             }
++            for key in ["APPDATA", "LOCALAPPDATA"] {
++                roots.push(required_base(env, key)?.join("Anemoia CAD"));
++            }
+             roots
+         }
+         Platform::Linux => {
+@@ -132,6 +135,9 @@ fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>,
+             // Stable's eframe storage folder (`eframe::storage_dir`: window state, Options profile,
+             // UI and autosave prefs in `app.ron`), which is not the XDG settings folder above.
+             roots.push(xdg_base(env, "XDG_DATA_HOME", ".local/share")?.join(EFRAME_APP_ID));
++            for (key, fallback) in [("XDG_CONFIG_HOME", ".config"), ("XDG_DATA_HOME", ".local/share"), ("XDG_CACHE_HOME", ".cache"), ("XDG_STATE_HOME", ".local/state")] {
++                roots.push(xdg_base(env, key, fallback)?.join("anemoia-cad"));
++            }
+             roots
+         }
+         Platform::Mac => {
+@@ -139,6 +145,14 @@ fn forbidden_roots(platform: Platform, env: &impl Fn(&str) -> Option<OsString>,
+             let library = home.join("Library");
+             vec![
+                 library.join("Application Support/CADCraft"),
++                library.join("Application Support/Anemoia CAD"),
++                library.join("Application Support/me.jonathanmjames.anemoia.cad"),
++                library.join("Caches/Anemoia CAD"),
++                library.join("Caches/me.jonathanmjames.anemoia.cad"),
++                library.join("Preferences/me.jonathanmjames.anemoia.cad.plist"),
++                library.join("Saved Application State/me.jonathanmjames.anemoia.cad.savedState"),
++                home.join("Applications/Anemoia CAD.app"),
++                PathBuf::from("/Applications/Anemoia CAD.app"),
+                 library.join("Caches/CADCraft"),
+                 library.join("Caches/ai.storyteller.cadcraft"),
+                 // Stable's eframe storage folder (`eframe::storage_dir`: `app.ron` in Application
+@@ -244,8 +258,11 @@ fn is_portable_layout(path: &Path, platform: Platform) -> bool {
+     path.ancestors().enumerate().any(|(depth, ancestor)| {
+         portable_marker(ancestor).is_some() && (depth == 0 || ["cadcraft.exe", "cadcraft"].iter().any(|exe| ancestor.join(exe).is_file()))
+     }) || path.components().any(|component| match component {
+-        Component::Normal(name) if platform.ignores_case() => name.to_string_lossy().eq_ignore_ascii_case(PORTABLE_DATA_DIR),
+-        Component::Normal(name) => name == PORTABLE_DATA_DIR,
++        Component::Normal(name) if platform.ignores_case() => {
++            let name = name.to_string_lossy();
++            name.eq_ignore_ascii_case(PORTABLE_DATA_DIR) || name.eq_ignore_ascii_case("CADCraftData")
++        }
++        Component::Normal(name) => name == PORTABLE_DATA_DIR || name == "CADCraftData",
+         _ => false,
+     })
+ }
+@@ -294,7 +311,7 @@ fn validate_for(
+         }
+     }
+     if is_portable_layout(root, platform) || is_portable_layout(&chosen, platform) {
+-        return Err("the nightly root must not use a portable CADCraft installation or its CADCraftData settings folder".into());
++        return Err("the nightly root must not use a portable CADCraft installation or its CADCraftData settings folder or the matching Anemoia CAD folders".into());
+     }
+     let exe = absolute(exe.ok_or("cannot establish the installation boundary")?.to_path_buf(), "the executable")?;
+     let forbidden = forbidden_roots(platform, &env, &exe)?;
+diff --git a/crates/engine/src/settings_dir.rs b/crates/engine/src/settings_dir.rs
+index 689a5ad..7c40365 100644
+--- a/crates/engine/src/settings_dir.rs
++++ b/crates/engine/src/settings_dir.rs
+@@ -8,19 +8,19 @@ use std::sync::Mutex;
+ /// `None`: no choice yet; `Some(None)`: the host chose to have no settings directory.
+ static CHOSEN: Mutex<Option<Option<PathBuf>>> = Mutex::new(None);
+ 
+-/// The platform's settings directory, with `var` looking up the OS variables: `$XDG_CONFIG_HOME/cadcraft`
+-/// or `~/.config/cadcraft` on Linux and the BSDs, `~/Library/Application Support/CADCraft` on
+-/// macOS, `%APPDATA%\CADCraft` on Windows. An empty variable counts as unset, so a blank value
++/// The platform's settings directory, with `var` looking up the OS variables: `$XDG_CONFIG_HOME/anemoia-cad`
++/// or `~/.config/anemoia-cad` on Linux and the BSDs, `~/Library/Application Support/Anemoia CAD` on
++/// macOS, `%APPDATA%\Anemoia CAD` on Windows. An empty variable counts as unset, so a blank value
+ /// never means the working directory.
+ pub fn platform(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+     let set = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+     if cfg!(target_os = "macos") {
+-        set("HOME").map(|h| h.join("Library/Application Support/CADCraft"))
++        set("HOME").map(|h| h.join("Library/Application Support/Anemoia CAD"))
+     } else if cfg!(windows) {
+-        set("APPDATA").map(|a| a.join("CADCraft"))
++        set("APPDATA").map(|a| a.join("Anemoia CAD"))
+     } else {
+         // The XDG spec ignores a relative XDG_CONFIG_HOME.
+-        set("XDG_CONFIG_HOME").filter(|p| p.is_absolute()).or_else(|| set("HOME").map(|h| h.join(".config"))).map(|c| c.join("cadcraft"))
++        set("XDG_CONFIG_HOME").filter(|p| p.is_absolute()).or_else(|| set("HOME").map(|h| h.join(".config"))).map(|c| c.join("anemoia-cad"))
+     }
+ }
+ 
+@@ -59,16 +59,16 @@ mod tests {
+     #[cfg(all(unix, not(target_os = "macos")))]
+     #[test]
+     fn linux_and_bsd_follow_xdg_config_home() {
+-        assert_eq!(platform(env(&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/home/u")])), Some(PathBuf::from("/x/cadcraft")));
+-        assert_eq!(platform(env(&[("HOME", "/home/u")])), Some(PathBuf::from("/home/u/.config/cadcraft")));
++        assert_eq!(platform(env(&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/home/u")])), Some(PathBuf::from("/x/anemoia-cad")));
++        assert_eq!(platform(env(&[("HOME", "/home/u")])), Some(PathBuf::from("/home/u/.config/anemoia-cad")));
+         // The XDG spec says a relative XDG_CONFIG_HOME is ignored.
+-        assert_eq!(platform(env(&[("XDG_CONFIG_HOME", "rel"), ("HOME", "/home/u")])), Some(PathBuf::from("/home/u/.config/cadcraft")));
++        assert_eq!(platform(env(&[("XDG_CONFIG_HOME", "rel"), ("HOME", "/home/u")])), Some(PathBuf::from("/home/u/.config/anemoia-cad")));
+     }
+ 
+     #[cfg(target_os = "macos")]
+     #[test]
+     fn macos_uses_application_support() {
+-        assert_eq!(platform(env(&[("HOME", "/Users/u")])), Some(PathBuf::from("/Users/u/Library/Application Support/CADCraft")));
++        assert_eq!(platform(env(&[("HOME", "/Users/u")])), Some(PathBuf::from("/Users/u/Library/Application Support/Anemoia CAD")));
+     }
+ 
+     #[cfg(windows)]
+@@ -76,7 +76,7 @@ mod tests {
+     fn windows_uses_appdata() {
+         assert_eq!(
+             platform(env(&[("APPDATA", "C:\\Users\\u\\AppData\\Roaming")])),
+-            Some(PathBuf::from("C:\\Users\\u\\AppData\\Roaming").join("CADCraft"))
++            Some(PathBuf::from("C:\\Users\\u\\AppData\\Roaming").join("Anemoia CAD"))
+         );
+     }
+ }
+diff --git a/crates/ui-egui/src/chrome.rs b/crates/ui-egui/src/chrome.rs
+index 927f96b..85c4002 100644
+--- a/crates/ui-egui/src/chrome.rs
++++ b/crates/ui-egui/src/chrome.rs
+@@ -298,10 +298,6 @@ fn draw_status_toggles(
+             painter.rect_filled(br, 3.0, t.control_hover.gamma_multiply(0.5));
+         }
+         icons::paint(painter, br.shrink(2.5), icon, false);
+-        if on {
+-            // Re-tint the icon blue-ish by an underline.
+-            painter.hline(br.x_range().shrink(4.0), br.bottom() - 1.0, Stroke::new(1.5, t.toggle_on));
+-        }
+         icons::describe_control(ui, &resp, tip, Some(on), false);
+         if resp.on_hover_text(crate::i18n::t(tip)).clicked() {
+             toggle_cmd = Some(cmd);
+diff --git a/crates/ui-egui/src/os_window.rs b/crates/ui-egui/src/os_window.rs
+index 1bea276..f1a2489 100644
+--- a/crates/ui-egui/src/os_window.rs
++++ b/crates/ui-egui/src/os_window.rs
+@@ -5,6 +5,9 @@
+ //! window class, AUMID or app id, so docks, window rules and the taskbar keep them apart.
+ 
+ /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
++#[cfg(target_os = "macos")]
++pub const APP_ID: &str = "me.jonathanmjames.anemoia.cad";
++#[cfg(not(target_os = "macos"))]
+ pub const APP_ID: &str = "ai.storyteller.cadcraft";
+ 
+ /// Immutable startup identity. The desktop selects it before any UI/runtime service is created.
+@@ -44,8 +47,8 @@ pub fn app_id() -> &'static str {
+ 
+ pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+     match identity {
+-        LaunchIdentity::Stable => "CADCraft",
+-        LaunchIdentity::NightlyV1 => "CADCraft Nightly",
++        LaunchIdentity::Stable => "Anemoia CAD",
++        LaunchIdentity::NightlyV1 => "Anemoia CAD Nightly",
+     }
+ }
+ 
+@@ -71,8 +74,8 @@ mod tests {
+     fn nightly_identity_is_distinct_and_never_enables_stable_services() {
+         assert_eq!(id_for(LaunchIdentity::Stable), APP_ID);
+         assert_ne!(id_for(LaunchIdentity::NightlyV1), APP_ID);
+-        assert_eq!(name_for(LaunchIdentity::Stable), "CADCraft");
+-        assert_eq!(name_for(LaunchIdentity::NightlyV1), "CADCraft Nightly");
++        assert_eq!(name_for(LaunchIdentity::Stable), "Anemoia CAD");
++        assert_eq!(name_for(LaunchIdentity::NightlyV1), "Anemoia CAD Nightly");
+         assert!(stable_services_for(LaunchIdentity::Stable));
+         assert!(!stable_services_for(LaunchIdentity::NightlyV1));
+     }
+diff --git a/crates/ui-egui/src/theme.rs b/crates/ui-egui/src/theme.rs
+index d0fe897..9e93aa1 100644
+--- a/crates/ui-egui/src/theme.rs
++++ b/crates/ui-egui/src/theme.rs
+@@ -128,12 +128,12 @@ pub struct Tokens {
+ 
+ impl Tokens {
+     pub const DARK: Tokens = Tokens {
+-        chrome: Color32::from_rgb(0x3b, 0x44, 0x53),
+-        chrome_dark: Color32::from_rgb(0x31, 0x38, 0x44),
+-        panel: Color32::from_rgb(0x3c, 0x44, 0x52),
+-        tab_active: Color32::from_rgb(0x4e, 0x5a, 0x6e),
+-        control: Color32::from_rgb(0x50, 0x5a, 0x6d),
+-        control_hover: Color32::from_rgb(0x5c, 0x67, 0x7c),
++        chrome: Color32::from_rgb(0x25, 0x26, 0x2a),
++        chrome_dark: Color32::from_rgb(0x21, 0x23, 0x26),
++        panel: Color32::from_rgb(0x2d, 0x2f, 0x33),
++        tab_active: Color32::from_rgb(0x37, 0x51, 0x53),
++        control: Color32::from_rgb(0x40, 0x43, 0x4a),
++        control_hover: Color32::from_rgb(0x4c, 0x53, 0x58),
+         border: Color32::from_rgb(0x23, 0x29, 0x30),
+         canvas: Color32::from_rgb(0x22, 0x28, 0x2f),
+         grid_minor: Color32::from_rgb(0x29, 0x30, 0x3a),
+@@ -144,9 +144,9 @@ impl Tokens {
+         text_dim: Color32::from_rgb(0xa3, 0xaa, 0xb4),
+         text_faint: Color32::from_rgb(0x87, 0x8d, 0x96),
+         icon: Color32::from_rgb(0xcf, 0xd4, 0xdb),
+-        icon_accent: Color32::from_rgb(0x4f, 0xa3, 0xf7),
++        icon_accent: Color32::from_rgb(0xf3, 0xa3, 0x3a),
+         icon_point: Color32::from_rgb(0xf0, 0x7a, 0x3a),
+-        accent: Color32::from_rgb(0x3d, 0x8b, 0xfd),
++        accent: Color32::from_rgb(0xa1, 0xe2, 0xe0),
+         selection: Color32::from_rgb(0x4a, 0x8f, 0xff),
+         hover: Color32::from_rgb(0x9c, 0xc6, 0xff),
+         grip: Color32::from_rgb(0x2f, 0x6b, 0xff),
+@@ -159,14 +159,14 @@ impl Tokens {
+         window_stroke: Color32::from_rgb(0x6f, 0xa8, 0xff),
+         crossing_stroke: Color32::from_rgb(0x7f, 0xe0, 0x7f),
+         cmd_bg: Color32::from_rgba_premultiplied(0x34, 0x3c, 0x4a, 0xf0),
+-        toggle_on: Color32::from_rgb(0x3d, 0x8b, 0xfd),
++        toggle_on: Color32::from_rgb(0xa1, 0xe2, 0xe0),
+         field: Color32::from_rgb(0x31, 0x38, 0x44),
+-        select_bg: Color32::from_rgb(0x3d, 0x8b, 0xfd),
++        select_bg: Color32::from_rgb(0x37, 0x51, 0x53),
+         canvas_ink: Color32::from_rgb(0xa3, 0xaa, 0xb4),
+         cmd_history: Color32::from_rgba_unmultiplied_const(0x2a, 0x30, 0x3a, 170),
+         cmd_border: Color32::from_rgb(0x55, 0x5f, 0x70),
+-        cmd_keyword: Color32::from_rgb(0x8f, 0xc1, 0xff),
+-        cmd_keyword_hover: Color32::from_rgb(0x2f, 0x5e, 0xa8),
++        cmd_keyword: Color32::from_rgb(0xa1, 0xe2, 0xe0),
++        cmd_keyword_hover: Color32::from_rgb(0x37, 0x51, 0x53),
+         list_bg: Color32::from_rgb(0x2b, 0x31, 0x3b),
+         list_row: Color32::from_rgb(0x3a, 0x42, 0x50),
+         warn: Color32::from_rgb(0xff, 0xd0, 0x80),
+@@ -177,10 +177,10 @@ impl Tokens {
+     /// Light grey chrome with dark text. The drawing-area colours (canvas, grid, axes, selection,
+     /// grips, snap markers, selection windows) are the same as [`Tokens::DARK`]'s.
+     pub const LIGHT: Tokens = Tokens {
+-        chrome: Color32::from_rgb(0xe4, 0xe7, 0xeb),
+-        chrome_dark: Color32::from_rgb(0xd5, 0xd9, 0xdf),
+-        panel: Color32::from_rgb(0xee, 0xf0, 0xf3),
+-        tab_active: Color32::from_rgb(0xc8, 0xd3, 0xe2),
++        chrome: Color32::from_rgb(0xee, 0xed, 0xeb),
++        chrome_dark: Color32::from_rgb(0xde, 0xde, 0xdb),
++        panel: Color32::from_rgb(0xf6, 0xf5, 0xf2),
++        tab_active: Color32::from_rgb(0xbf, 0xe7, 0xe4),
+         control: Color32::from_rgb(0xdc, 0xe0, 0xe6),
+         control_hover: Color32::from_rgb(0xcb, 0xd2, 0xdc),
+         border: Color32::from_rgb(0xb3, 0xba, 0xc4),
+@@ -188,17 +188,17 @@ impl Tokens {
+         text_dim: Color32::from_rgb(0x47, 0x50, 0x5c),
+         text_faint: Color32::from_rgb(0x62, 0x6a, 0x76),
+         icon: Color32::from_rgb(0x34, 0x3c, 0x48),
+-        icon_accent: Color32::from_rgb(0x1b, 0x6f, 0xd6),
++        icon_accent: Color32::from_rgb(0x85, 0x50, 0x0f),
+         icon_point: Color32::from_rgb(0xd3, 0x5a, 0x1c),
+-        accent: Color32::from_rgb(0x2f, 0x7c, 0xf6),
++        accent: Color32::from_rgb(0x25, 0x59, 0x5a),
+         cmd_bg: Color32::from_rgba_unmultiplied_const(0xf9, 0xfa, 0xfb, 0xf0),
+-        toggle_on: Color32::from_rgb(0x2f, 0x7c, 0xf6),
++        toggle_on: Color32::from_rgb(0x25, 0x59, 0x5a),
+         field: Color32::from_rgb(0xff, 0xff, 0xff),
+-        select_bg: Color32::from_rgb(0xb6, 0xd3, 0xfb),
++        select_bg: Color32::from_rgb(0xbf, 0xe7, 0xe4),
+         cmd_history: Color32::from_rgba_unmultiplied_const(0xf0, 0xf2, 0xf5, 0xdc),
+         cmd_border: Color32::from_rgb(0xa9, 0xb0, 0xba),
+-        cmd_keyword: Color32::from_rgb(0x15, 0x59, 0xc0),
+-        cmd_keyword_hover: Color32::from_rgb(0xcf, 0xe0, 0xfa),
++        cmd_keyword: Color32::from_rgb(0x25, 0x59, 0x5a),
++        cmd_keyword_hover: Color32::from_rgb(0xbf, 0xe7, 0xe4),
+         list_bg: Color32::from_rgb(0xfb, 0xfc, 0xfd),
+         list_row: Color32::from_rgb(0xe3, 0xe8, 0xef),
+         warn: Color32::from_rgb(0x8a, 0x53, 0x00),
+@@ -901,9 +901,12 @@ fn visuals(theme: Theme) -> Visuals {
+     v.widgets.inactive.fg_stroke.color = t.text;
+     v.widgets.hovered.bg_fill = t.control_hover;
+     v.widgets.hovered.weak_bg_fill = t.control_hover;
+-    v.widgets.active.bg_fill = t.accent;
+-    v.widgets.active.weak_bg_fill = t.accent;
++    v.widgets.active.bg_fill = t.select_bg;
++    v.widgets.active.weak_bg_fill = t.select_bg;
++    v.widgets.active.fg_stroke.color = t.text;
+     v.selection.bg_fill = t.select_bg;
++    v.selection.stroke.color = t.text;
++    v.hyperlink_color = t.accent;
+     v.window_stroke = egui::Stroke::new(1.0, t.border);
+     let shadow = Color32::from_black_alpha(if theme == Theme::Dark { 90 } else { 40 });
+     v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: shadow };
+diff --git a/crates/ui-egui/src/updates_ui.rs b/crates/ui-egui/src/updates_ui.rs
+index 1c3fca5..61fe163 100644
+--- a/crates/ui-egui/src/updates_ui.rs
++++ b/crates/ui-egui/src/updates_ui.rs
+@@ -6,6 +6,9 @@ use craft_ui::dialog::DialogResult;
+ use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
+ use craft_update::updater::{Action, Status, Updater};
+ 
++/// Upstream update plumbing can still be exercised by internal tests, but not by a branded build.
++const UPSTREAM_UPDATES_ENABLED: bool = cfg!(test);
++
+ use crate::CadApp;
+ 
+ /// The version this build reports to the update check.
+@@ -37,6 +40,10 @@ impl CadApp {
+ 
+ /// Help ▸ Check for Updates…: check now, and show the result when there is nothing newer.
+ pub fn check_now(app: &mut CadApp) {
++    if !UPSTREAM_UPDATES_ENABLED {
++        app.session.echo("In-app updates are disabled for this Anemoia build.");
++        return;
++    }
+     app.updates_rt.check_requested = true;
+     app.updates_rt.result_echoed = false;
+ }
+@@ -49,6 +56,10 @@ fn checks_at_start(app: &CadApp) -> bool {
+ 
+ /// Start the checks and collect the answers.
+ pub fn tick(app: &mut CadApp, ctx: &egui::Context) {
++    if !UPSTREAM_UPDATES_ENABLED {
++        // The branded app must not check or install anything from the upstream feed.
++        return;
++    }
+     let at_start = checks_at_start(app);
+     let rt = &mut app.updates_rt;
+     if std::mem::take(&mut rt.check_requested) {
+@@ -80,6 +91,10 @@ fn result_window_shows(status: &Status, prompt_open: bool) -> bool {
+ /// check result dialog closed in the last pass, drives the startup prompt, and keeps the result dialog open and
+ /// current while the updater has something to report.
+ pub fn show(app: &mut CadApp, ctx: &egui::Context) {
++    if !UPSTREAM_UPDATES_ENABLED {
++        // Do not offer actions on an upstream update.
++        return;
++    }
+     // The close for a ready update waits until no drawing holds unsaved changes.
+     let clean = !app.session.docs.iter().any(|d| d.is_dirty());
+     // Answered before the dialog is kept open below, so a dismissed result does not open again at once.
+diff --git a/packaging/linux/ai.storyteller.cadcraft.desktop b/packaging/linux/ai.storyteller.cadcraft.desktop
+index 7bcb306..d23d86c 100644
+--- a/packaging/linux/ai.storyteller.cadcraft.desktop
++++ b/packaging/linux/ai.storyteller.cadcraft.desktop
+@@ -1,6 +1,6 @@
+ [Desktop Entry]
+ Type=Application
+-Name=CADCraft
++Name=Anemoia CAD
+ Name[ru]=CADCraft
+ GenericName=Computer-Aided Design
+ GenericName[ru]=Система автоматизированного проектирования
+diff --git a/packaging/linux/flatpak-bundle.sh b/packaging/linux/flatpak-bundle.sh
+index 527fd34..0a9584f 100755
+--- a/packaging/linux/flatpak-bundle.sh
++++ b/packaging/linux/flatpak-bundle.sh
+@@ -76,7 +76,7 @@ exec /app/libexec/cadcraft \
+ WRAPPER
+   chmod 755 "$WORK/stage/bin/cadcraft"
+   sed -e "s|^Icon=$APP_ID$|Icon=$FLATPAK_ID|" \
+-      -e "s|^Name=CADCraft$|Name=CADCraft Nightly|" \
++      -e "s|^Name=Anemoia CAD$|Name=Anemoia CAD Nightly|" \
+       -e 's|^StartupWMClass=.*|StartupWMClass=ai.storyteller.cadcraft.nightly-v1|' \
+       -e '/^MimeType=/d' \
+       "$WORK/stage/share/applications/$APP_ID.desktop" >"$WORK/stage/share/applications/$FLATPAK_ID.desktop"
+diff --git a/packaging/linux/package.sh b/packaging/linux/package.sh
+index fd27fc1..4ce4b2c 100755
+--- a/packaging/linux/package.sh
++++ b/packaging/linux/package.sh
+@@ -199,7 +199,7 @@ CLI_WRAPPER
+     sed -e "s#^Exec=cadcraft\([[:space:]]\|$\)#Exec=$NFPM_BIN\1#" \
+         -e "s|^TryExec=cadcraft$|TryExec=$NFPM_BIN|" \
+         -e "s|^Icon=$APP_ID$|Icon=$NIGHTLY_DESK_ID|" \
+-        -e "s|^Name=CADCraft$|Name=CADCraft Nightly|" \
++        -e "s|^Name=Anemoia CAD$|Name=Anemoia CAD Nightly|" \
+         -e '/^MimeType=/d' \
+         "$NFPM_STAGE/usr/share/applications/$APP_ID.desktop" >"$NFPM_STAGE/usr/share/applications/$NIGHTLY_DESK_ID.desktop"
+     rm -f "$NFPM_STAGE/usr/share/applications/$APP_ID.desktop"
+@@ -276,7 +276,7 @@ exec "$APPDIR/usr/bin/cadcraft" \
+ APPRUN
+     chmod 755 "$APPDIR/AppRun"
+     sed -e "s|^Icon=$APP_ID$|Icon=$APPIMAGE_ID|" \
+-        -e "s|^Name=CADCraft$|Name=CADCraft Nightly|" \
++        -e "s|^Name=Anemoia CAD$|Name=Anemoia CAD Nightly|" \
+         -e '/^MimeType=/d' \
+         "$APPDIR/usr/share/applications/$APP_ID.desktop" >"$APPDIR/usr/share/applications/$APPIMAGE_ID.desktop"
+     rm -f "$APPDIR/usr/share/applications/$APP_ID.desktop"
+diff --git a/packaging/macos/Info.plist.in b/packaging/macos/Info.plist.in
+index 101aa7a..8529d2b 100644
+--- a/packaging/macos/Info.plist.in
++++ b/packaging/macos/Info.plist.in
+@@ -7,13 +7,13 @@
+   <key>CFBundleDevelopmentRegion</key>
+   <string>en</string>
+   <key>CFBundleDisplayName</key>
+-  <string>CADCraft</string>
++  <string>Anemoia CAD</string>
+   <key>CFBundleName</key>
+-  <string>CADCraft</string>
++  <string>Anemoia CAD</string>
+   <key>CFBundleExecutable</key>
+   <string>CADCraft</string>
+   <key>CFBundleIdentifier</key>
+-  <string>ai.storyteller.cadcraft</string>
++  <string>me.jonathanmjames.anemoia.cad</string>
+   <key>CFBundleInfoDictionaryVersion</key>
+   <string>6.0</string>
+   <key>CFBundlePackageType</key>
+diff --git a/packaging/macos/package.sh b/packaging/macos/package.sh
+index fe78f32..ba8e159 100755
+--- a/packaging/macos/package.sh
++++ b/packaging/macos/package.sh
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env bash
+ # Build, sign and (optionally) notarize the macOS release artifacts:
+ #
+-#   $DIST/cadcraft-<version>-macos-<arch>.dmg          CADCraft.app on a drag-to-Applications DMG
++#   $DIST/anemoia-cad-<version>-macos-<arch>.dmg          Anemoia CAD.app on a drag-to-Applications DMG
+ #   $DIST/cadcraft-cli-<version>-macos-<arch>.zip      the headless CLI
+ #
+ # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
+@@ -39,8 +39,8 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
+ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
+ SHORT_VERSION="${VERSION%%-*}"
+ WORK="$CARGO_TARGET_DIR/macos-package"
+-APP="$WORK/CADCraft.app"
+-DMG="$DIST/cadcraft-$VERSION-macos-$ARCH.dmg"
++APP="$WORK/Anemoia CAD.app"
++DMG="$DIST/anemoia-cad-$VERSION-macos-$ARCH.dmg"
+ CLI_ZIP="$DIST/cadcraft-cli-$VERSION-macos-$ARCH.zip"
+ 
+ NOTARIZE=0
+@@ -112,7 +112,7 @@ notarize() {
+   fi
+ }
+ 
+-# ---- CADCraft.app ----------------------------------------------------------------------------
++# ---- Anemoia CAD.app ----------------------------------------------------------------------------
+ echo "==> assembling $APP"
+ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+ # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
+@@ -147,7 +147,7 @@ fi
+ echo "==> building $DMG"
+ STAGE="$WORK/dmg"
+ mkdir -p "$STAGE"
+-ditto "$APP" "$STAGE/CADCraft.app"
++ditto "$APP" "$STAGE/Anemoia CAD.app"
+ ln -s /Applications "$STAGE/Applications"
+ # Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
+ mkdir -p "$STAGE/.background"
+@@ -157,7 +157,7 @@ rm -f "$DMG" "$WORK/raw.dmg"
+ # makehybrid + convert builds the image without attaching a device, unlike `create -srcfolder`,
+ # which is flaky on CI runners ("Resource busy") and hangs in sandboxed sessions.
+ # The volume name has no version: .DS_Store finds the background through an alias that includes it.
+-hdiutil makehybrid -hfs -hfs-volume-name "CADCraft" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
++hdiutil makehybrid -hfs -hfs-volume-name "Anemoia CAD" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
+ hdiutil convert "$WORK/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
+ rm -f "$WORK/raw.dmg"
+ sign "$DMG"
