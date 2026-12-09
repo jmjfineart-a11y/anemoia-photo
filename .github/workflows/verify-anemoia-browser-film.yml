@@ -1,0 +1,56 @@
+name: Verify editing in the Anemoia Film browser package
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/verify-anemoia-browser-film.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  film:
+    if: "${{ !github.event.repository.private }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: storytold/filmcraft
+          ref: b2853f13f27f3bafdaf96666f9c5f121bf98f7df
+          persist-credentials: false
+          path: upstream-film
+      - name: Fetch and check the exact unpublished Film package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/856343139" > Anemoia-film-Browser.zip
+          echo 'ef46cd45c90e04f45c5df10e55c75a17ebedf9a2d8398092282f3573bdbbdb67  Anemoia-film-Browser.zip' | sha256sum -c -
+          unzip -q Anemoia-film-Browser.zip -d film-site
+      - name: Run synthetic import, playback and H.264 export in Chromium
+        run: |
+          set -euo pipefail
+          command -v ffmpeg && command -v ffprobe && command -v google-chrome
+          node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
+          shopt -s nullglob
+          roots=("$RUNNER_TEMP"/film-site/*/index.html)
+          [[ ${#roots[@]} -eq 1 ]]
+          site=$(dirname "${roots[0]}")
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x180:rate=30 -f lavfi -i sine=frequency=660:sample_rate=48000 -t 3 -c:v libx264 -pix_fmt yuv420p -c:a aac "$site/web-test.mp4"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$site" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/ >/dev/null
+          timeout 10m node upstream-film/apps/filmcraft-web/tests/smoke.mjs --url http://127.0.0.1:8765/ --media web-test.mp4 --out "$RUNNER_TEMP/film-report"
+          exports=("$RUNNER_TEMP"/film-report/downloads/*.mp4)
+          [[ ${#exports[@]} -ge 1 ]]
+          codec=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "${exports[0]}")
+          [[ "$codec" == h264 ]]
+          ffprobe -v error -show_entries stream=codec_name,codec_type,width,height:format=duration -of json "${exports[0]}"
+      - name: Print test report
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/film-report/report.json" ]]; then
+            cat "$RUNNER_TEMP/film-report/report.json"
+          fi
