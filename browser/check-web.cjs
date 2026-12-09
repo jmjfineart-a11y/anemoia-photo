@@ -11,7 +11,8 @@ const name = process.argv[4];
     const wasm = [];
     page.on('pageerror',error=>failures.push(String(error)));
     page.on('response',res=>{
-      if (res.url().startsWith(url.replace(/\/$/,'')+'/') && res.status()>=400) badStatus.push(res.url()+' '+res.status());
+      const optionalEffectConfig = name==='Anemoia Effect' && res.status()===404 && new URL(res.url()).pathname.endsWith('/effectcraft-config.json');
+      if (!optionalEffectConfig && res.url().startsWith(url.replace(/\/$/,'')+'/') && res.status()>=400) badStatus.push(res.url()+' '+res.status());
       if (res.ok() && /\.wasm$|\.part-[a-z]+$/.test(new URL(res.url()).pathname)) wasm.push(res.url());
     });
     await page.goto(url, {waitUntil:'load', timeout:90000});

@@ -34,7 +34,7 @@ jobs:
           from pathlib import Path
           apps = json.loads(Path('suite/source-index.json').read_text())['apps']
           selected = os.environ.get('REQUESTED_APP') or Path('browser/suite-queue.txt').read_text().splitlines()[0]
-          matrix = [{'id': r['id'], 'name':('Anemoia Animate' if r['id']=='ani' else r['name'])} for r in apps if r['id'] != 'photo' and selected in ('all',r['id'])]
+          matrix = [{'id': r['id'], 'name':('Anemoia Animate' if r['id']=='ani' else r['name'])} for r in apps if r['id'] != 'photo' and ('all' in selected.split(',') or r['id'] in selected.split(','))]
           if not matrix: raise SystemExit('Select all or a valid suite app ID')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               print('matrix='+json.dumps({'include':matrix}),file=f)

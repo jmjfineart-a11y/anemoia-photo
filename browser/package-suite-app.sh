@@ -36,7 +36,7 @@ esac
 # Match each upstream release's explicitly enabled web font bundle.
 release=.github/workflows/release.yml
 if [[ -f "$release" ]] && grep -Eq '^[[:space:]]*web-craft-fonts:[[:space:]]*true([[:space:]]|$)' "$release"; then
-  font_ref="$(awk '${1} == "craft-fonts-ref:" {print $2; exit}' "$release")"
+  font_ref="$(awk '$1 == "craft-fonts-ref:" {print $2; exit}' "$release")"
   [[ "$font_ref" =~ ^[a-f0-9]{40}$ ]]
   fonts="$workspace/anemoia-craft-fonts"
   git init -q "$fonts"

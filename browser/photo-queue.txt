@@ -1,1 +1,2 @@
 photo
+Bundle generated JavaScript modules
