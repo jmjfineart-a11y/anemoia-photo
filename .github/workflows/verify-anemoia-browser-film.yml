@@ -22,6 +22,8 @@ jobs:
           ref: b2853f13f27f3bafdaf96666f9c5f121bf98f7df
           persist-credentials: false
           path: upstream-film
+      - name: Install the media tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Rebuild the pinned Anemoia Film package
         run: |
           set -euo pipefail
@@ -30,7 +32,7 @@ jobs:
       - name: Run synthetic import, playback and H.264 export in Chromium
         run: |
           set -euo pipefail
-          command -v ffmpeg && command -v ffprobe && command -v google-chrome
+          for tool in ffmpeg ffprobe google-chrome; do command -v "$tool"; done
           node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           shopt -s nullglob
           roots=("$RUNNER_TEMP"/film-site/*/index.html)

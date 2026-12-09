@@ -1,2 +1,2 @@
-ani
-Normalize flat browser archive
+pdf,vector
+Recheck PDF runtime title and deliver Vector with pinned fonts

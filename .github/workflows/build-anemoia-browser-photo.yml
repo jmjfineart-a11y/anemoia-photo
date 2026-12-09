@@ -46,6 +46,16 @@ jobs:
           rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
           rustup override set 1.100.0
           cargo install trunk --version 0.21.14 --locked
+      - name: Prepare upstream fonts for the browser package
+        run: |
+          set -euo pipefail
+          pin=cc9269cd8d8258785dac603fba3122e5d2556795
+          fonts="$RUNNER_TEMP/photo-fonts"
+          git init -q "$fonts"
+          git -C "$fonts" fetch --depth 1 --no-tags https://github.com/storytold/craft-fonts.git "$pin"
+          git -C "$fonts" checkout -q --detach FETCH_HEAD
+          [[ "$(git -C "$fonts" rev-parse HEAD)" == "$pin" ]]
+          echo "PHOTOCRAFT_WEB_FONTS_DIR=$fonts" >> "$GITHUB_ENV"
       - name: Compile and package the browser editor
         working-directory: .source
         run: bash packaging/web/package.sh

@@ -1,2 +1,2 @@
 photo
-Bundle generated JavaScript modules
+Test the package with fonts and WebGL startup
