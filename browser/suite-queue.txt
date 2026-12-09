@@ -1,2 +1,2 @@
-pdf,vector
-Recheck PDF runtime title and deliver Vector with pinned fonts
+texture,design,fig
+Fix Texture default and retry Design and Fig with upstream fonts

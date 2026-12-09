@@ -87,3 +87,13 @@ diff --git a/crates/ui-egui/src/ui_state_store.rs b/crates/ui-egui/src/ui_state_
  /// Textures moved from index 8 to index 6 when procedurals joined that type
  const LEGACY_TEXTURES_TAB: usize = 8;
  const TEXTURES_TAB: usize = 6;
+--- a/crates/ui-egui/src/theme.rs
++++ b/crates/ui-egui/src/theme.rs
+@@ -16,6 +16,7 @@ pub enum Brightness {
+     MediumLight,
+     Light,
+     /// Charcoal, the default. An unknown value (a newer settings file) loads as this (serde wants
+     /// it last).
++    #[default]
+     #[serde(other)]
+     MediumDark,
