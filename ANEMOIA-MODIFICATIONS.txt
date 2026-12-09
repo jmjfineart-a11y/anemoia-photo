@@ -1,0 +1,8 @@
+Anemoia Photo is an independent development fork of PhotoCraft 0.24.3.
+Source: https://github.com/storytold/photocraft/tree/v0.24.3
+This source changes the display name, app ID, macOS package branding, graphics icon and local settings path. Upstream updates are disabled.
+Original code remains available under MIT or Apache License 2.0. See LICENSE-MIT, LICENSE-APACHE, NOTICE and the asset and dependency attributions. Anemoia is not endorsed by the upstream project or Adobe.
+
+The embedded Anemoia light and dark themes restyle the native Photo interface without changing image pixels, document profiles, file formats or editor operations. Theme choices use this fork’s own preferences profile. Megrim is bundled for the Home display wordmark; operating controls still use the upstream UI font stack. The Megrim license accompanies the app.
+
+The public test build uses an original aperture icon. The manual Mac workflow produces a test disk image without Apple notarization.
