@@ -1,0 +1,86 @@
+name: Build Anemoia Photo for the browser
+on:
+  push:
+    branches: [main]
+    paths: [browser/photo-queue.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anemoia-photo-browser-test
+  cancel-in-progress: false
+
+jobs:
+  browser:
+    if: "${{ !github.event.repository.private }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    permissions:
+      contents: write
+    env:
+      CARGO_INCREMENTAL: "0"
+      PHOTOCRAFT_WEB_WASM_OPT_CONVERGE: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: storytold/photocraft
+          ref: 618d1b93812fb266ce4be52c345dc55b2d26bccd
+          path: .upstream
+          persist-credentials: false
+      - name: Prepare pinned Photo source and browser branding
+        run: |
+          set -euo pipefail
+          bash build-support/assemble-source.sh
+          git -C .source init -q
+          bash browser/photo-theme/apply-to-source.sh .source
+          (cd .source && git apply --check -- ../browser/photo-browser.patch && git apply -- ../browser/photo-browser.patch)
+      - name: Install Rust WebAssembly target and Trunk
+        working-directory: .source
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+          rustup override set 1.100.0
+          cargo install trunk --version 0.21.14 --locked
+      - name: Compile and package the browser editor
+        working-directory: .source
+        run: bash packaging/web/package.sh
+      - name: Verify launch in Chromium from a subpath
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/anemoia-browser-test" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/anemoia-browser-test/node_modules/.bin/playwright" install chromium
+          mkdir "$RUNNER_TEMP/anemoia-site"
+          shopt -s nullglob
+          zips=(.source/dist/release/*-web-*.zip)
+          [[ ${#zips[@]} -eq 1 ]]
+          unzip -tq "${zips[0]}"
+          unzip -q "${zips[0]}" -d "$RUNNER_TEMP/anemoia-site"
+          sites=("$RUNNER_TEMP"/anemoia-site/*/index.html)
+          [[ ${#sites[@]} -eq 1 ]]
+          site=$(basename "$(dirname "${sites[0]}")")
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/anemoia-site" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..15}; do
+            if curl --fail --silent "http://127.0.0.1:8765/$site/" >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          [[ "$ready" -eq 1 ]]
+          node browser/check-web.cjs "$RUNNER_TEMP/anemoia-browser-test/node_modules/playwright" "http://127.0.0.1:8765/$site/" "Anemoia Photo"
+      - name: Save a draft test package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(.source/dist/release/*-web-*.zip)
+          [[ ${#zips[@]} -eq 1 ]]
+          cp "${zips[0]}" "$RUNNER_TEMP/Anemoia-Photo-Browser.zip"
+          (cd "$RUNNER_TEMP" && sha256sum Anemoia-Photo-Browser.zip > Anemoia-Photo-Browser.zip.sha256)
+          gh release create "web-test-photo-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$RUNNER_TEMP/Anemoia-Photo-Browser.zip" "$RUNNER_TEMP/Anemoia-Photo-Browser.zip.sha256" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "Anemoia Photo browser test" --notes "Unpublished static browser package. Served startup in Chromium checked. File round trips and Safari still need verification."

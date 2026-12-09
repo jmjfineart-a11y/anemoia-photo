@@ -1,0 +1,243 @@
+--- a/ANEMOIA-MODIFICATIONS.txt
++++ b/ANEMOIA-MODIFICATIONS.txt
+@@ -8,3 +8,5 @@
+ The public test build uses an original aperture icon. The manual Mac workflow produces a test disk image without Apple notarization.
+
+ Second visual pass: teal distinguishes selections, hovered controls and links. Amber identifies primary actions. Subtle surface changes and spacing replace the prominent decorative dividers, without removing functional control borders. The local contrast check covers the JSON source and a native regression checks the resolved egui interface. The Anemoia palette does not alter documents or exported image colors.
++
++Stable Anemoia Photo uses its own settings and recovery directories on macOS, Windows and Linux. Official PhotoCraft profiles are not read or migrated automatically. Explicit PHOTOCRAFT_CONFIG_DIR and portable mode retain their existing precedence, markers and folder names, so point them at a separate folder if you use both editors.
+--- a/apps/photocraft/src/app_dirs.rs
++++ b/apps/photocraft/src/app_dirs.rs
+@@ -8,8 +8,8 @@
+ //!    everything in `<exe dir>/PhotoCraftData`, so a portable copy on a USB stick leaves nothing in
+ //!    `%APPDATA%`. The Windows portable zip ships with `portable.txt`; the MSI doesn't. If that
+ //!    folder can't be written (read-only medium, Program Files), the app warns and falls back.
+-//! 3. The platform convention: macOS `~/Library/Application Support/Photocraft`, Windows
+-//!    `%APPDATA%\Photocraft`, Linux `$XDG_CONFIG_HOME/photocraft` or `~/.config/photocraft`.
++//! 3. The platform convention: macOS `~/Library/Application Support/Anemoia Photo`, Windows
++//!    `%APPDATA%\Photocraft`, Linux `$XDG_CONFIG_HOME/anemoia-photo` or `~/.config/anemoia-photo`.
+ //!
+ //! The rules live in [`photocraft_automation::app_dirs`], so `photocraft-cli` resolves the same
+ //! folder; this module resolves it once for the app and logs the outcome.
+@@ -22,6 +22,7 @@
+ use std::sync::OnceLock;
+
+ pub use photocraft_automation::app_dirs::{DataDir, Mode, resolve};
++use photocraft_automation::app_dirs::{WINDOWS_PROFILE, XDG_PROFILE};
+ // The tests below exercise the shared resolver too; some of them run on Unix only.
+ #[cfg(test)]
+ #[allow(unused_imports)]
+@@ -54,7 +55,8 @@
+ const RECOVERY: &str = "Recovery";
+
+ /// Where crash-recovery autosaves live, with any left in the settings directory by an earlier
+-/// version moved there first ([`adopt_legacy_recovery`]). Call it once, at startup.
++/// Anemoia version moved there first ([`adopt_legacy_recovery`]). This never looks up
++/// upstream PhotoCraft paths. Call it once, at startup.
+ pub fn recovery_dir() -> Option<PathBuf> {
+     let data = current();
+     let dir = resolve_recovery(data, |k| std::env::var_os(k))?;
+@@ -68,11 +70,11 @@
+ /// minutes, so with the platform convention they stay out of what is synced with the settings:
+ /// - Windows (#5648): the machine-local `%LOCALAPPDATA%\Photocraft\Recovery`; the roaming
+ ///   `%APPDATA%` may be synced at sign-in and sign-out or capped by policy.
+-/// - Linux and other XDG systems (#6612): `$XDG_STATE_HOME/photocraft/Recovery`, by default
+-///   `~/.local/state/photocraft/Recovery`, where the XDG Base Directory spec puts state that
++/// - Linux and other XDG systems (#6612): `$XDG_STATE_HOME/anemoia-photo/Recovery`, by default
++///   `~/.local/state/anemoia-photo/Recovery`, where the XDG Base Directory spec puts state that
+ ///   should outlive a restart but isn't configuration; dotfile managers and config sync often copy
+ ///   `~/.config` whole. As the spec asks, a relative `XDG_STATE_HOME` is ignored.
+-/// - macOS: `~/Library/Application Support/Photocraft/Recovery` as before. Apple's guidelines put
++/// - macOS: `~/Library/Application Support/Anemoia Photo/Recovery` as before. Apple's guidelines put
+ ///   app-created data that can't be regenerated there; `~/Library/Caches` may be purged by the
+ ///   system.
+ ///
+@@ -82,7 +84,7 @@
+     if data.mode == Mode::Platform {
+         if cfg!(windows) {
+             if let Some(local) = env("LOCALAPPDATA").filter(|l| !l.is_empty()) {
+-                return Some(PathBuf::from(local).join("Photocraft").join(RECOVERY));
++                return Some(PathBuf::from(local).join(WINDOWS_PROFILE).join(RECOVERY));
+             }
+         } else if !cfg!(target_os = "macos") {
+             let state = env("XDG_STATE_HOME")
+@@ -90,7 +92,7 @@
+                 .filter(|s| s.is_absolute())
+                 .or_else(|| env("HOME").filter(|h| !h.is_empty()).map(|h| PathBuf::from(h).join(".local").join("state")));
+             if let Some(state) = state {
+-                return Some(state.join("photocraft").join(RECOVERY));
++                return Some(state.join(XDG_PROFILE).join(RECOVERY));
+             }
+         }
+     }
+--- a/apps/photocraft/src/app_dirs/tests.rs
++++ b/apps/photocraft/src/app_dirs/tests.rs
+@@ -39,9 +39,9 @@
+     if cfg!(target_os = "macos") {
+         assert_eq!(dir, root.join("home/Library/Application Support/Anemoia Photo"));
+     } else if cfg!(windows) {
+-        assert_eq!(dir, root.join("appdata").join("Photocraft"));
++        assert_eq!(dir, root.join("appdata").join("Anemoia Photo"));
+     } else {
+-        assert_eq!(dir, root.join("home/.config/photocraft"));
++        assert_eq!(dir, root.join("home/.config/anemoia-photo"));
+     }
+     let _ = std::fs::remove_dir_all(&root);
+ }
+@@ -116,11 +116,11 @@
+ #[test]
+ fn autosaves_stay_out_of_the_roaming_profile() {
+     let root = temp("recovery-local");
+-    let settings = root.join("appdata").join("Photocraft");
++    let settings = root.join("appdata").join("Anemoia Photo");
+     let local = root.join("local");
+     let env = env_of(&[("LOCALAPPDATA", &local)]);
+     let platform = DataDir { dir: Some(settings.clone()), mode: Mode::Platform, warning: None };
+-    let expected = if cfg!(windows) { local.join("Photocraft").join("Recovery") } else { settings.join("Recovery") };
++    let expected = if cfg!(windows) { local.join("Anemoia Photo").join("Recovery") } else { settings.join("Recovery") };
+     assert_eq!(resolve_recovery(&platform, &env), Some(expected));
+     for mode in [Mode::Override, Mode::Portable] {
+         let d = DataDir { dir: Some(settings.clone()), mode, warning: None };
+@@ -141,14 +141,14 @@
+ #[test]
+ fn autosaves_go_to_the_xdg_state_folder() {
+     let root = temp("recovery-xdg");
+-    let settings = root.join("home").join(".config").join("photocraft");
++    let settings = root.join("home").join(".config").join("anemoia-photo");
+     let home = root.join("home");
+     let state = root.join("state");
+     let platform = DataDir { dir: Some(settings.clone()), mode: Mode::Platform, warning: None };
+     let xdg = !cfg!(windows) && !cfg!(target_os = "macos");
+     let expect = |xdg_path: PathBuf| Some(if xdg { xdg_path } else { settings.join("Recovery") });
+-    assert_eq!(resolve_recovery(&platform, env_of(&[("XDG_STATE_HOME", &state), ("HOME", &home)])), expect(state.join("photocraft").join("Recovery")));
+-    let default = home.join(".local").join("state").join("photocraft").join("Recovery");
++    assert_eq!(resolve_recovery(&platform, env_of(&[("XDG_STATE_HOME", &state), ("HOME", &home)])), expect(state.join("anemoia-photo").join("Recovery")));
++    let default = home.join(".local").join("state").join("anemoia-photo").join("Recovery");
+     assert_eq!(resolve_recovery(&platform, env_of(&[("HOME", &home)])), expect(default.clone()));
+     let relative = PathBuf::from("relative/state");
+     assert_eq!(resolve_recovery(&platform, env_of(&[("XDG_STATE_HOME", &relative), ("HOME", &home)])), expect(default.clone()));
+@@ -174,7 +174,7 @@
+ fn autosaves_from_the_old_folder_move_to_the_new_one() {
+     let root = temp("recovery-move");
+     let legacy = root.join("roaming").join("Recovery");
+-    let dir = root.join("local").join("Photocraft").join("Recovery");
++    let dir = root.join("local").join("Anemoia Photo").join("Recovery");
+     autosave(&legacy, "a");
+     assert_eq!(adopt_legacy_recovery(&legacy, &dir), dir);
+     assert!(!legacy.exists(), "the old folder is gone");
+--- a/crates/automation/src/app_dirs.rs
++++ b/crates/automation/src/app_dirs.rs
+@@ -9,13 +9,26 @@
+ //!    folder can't be written (read-only medium, Program Files), the platform folder is used and
+ //!    [`DataDir::warning`] says why.
+ //! 3. The platform convention: macOS `~/Library/Application Support/Anemoia Photo`, Windows
+-//!    `%APPDATA%\Photocraft`, Linux `$XDG_CONFIG_HOME/photocraft` or `~/.config/photocraft`.
++//!    `%APPDATA%\Photocraft`, Linux `$XDG_CONFIG_HOME/anemoia-photo` or `~/.config/anemoia-photo`.
+ //!
+ //! The desktop app's `app_dirs` resolves it once per process and adds the crash-recovery folder.
+
+ use std::ffi::OsString;
+ use std::path::{Path, PathBuf};
+
++/// The stable Windows profile name, shared with local crash recovery.
++pub const WINDOWS_PROFILE: &str = "Anemoia Photo";
++/// The stable XDG profile name, shared with crash recovery.
++pub const XDG_PROFILE: &str = "anemoia-photo";
++const MAC_PROFILE: &str = "Anemoia Photo";
++
++#[derive(Clone, Copy)]
++enum Platform {
++    Mac,
++    Windows,
++    Xdg,
++}
++
+ /// Files beside the executable that switch on portable mode (either one; contents are ignored).
+ pub const PORTABLE_MARKERS: [&str; 2] = ["portable.txt", "PhotoCraft.portable"];
+ /// The data folder created beside the executable in portable mode.
+@@ -65,16 +78,24 @@
+
+ /// The platform convention, from `env` (so tests can fake `HOME`/`APPDATA`/`XDG_CONFIG_HOME`).
+ pub fn platform_dir(env: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+-    let home = env("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
+-    if cfg!(target_os = "macos") {
+-        return home.map(|h| h.join("Library/Application Support/Anemoia Photo"));
+-    }
+-    if cfg!(windows) {
+-        return env("APPDATA").filter(|a| !a.is_empty()).map(|a| PathBuf::from(a).join("Photocraft"));
+-    }
+-    // XDG requires absolute paths. With Windows handled above, a root is sufficient,
+-    // including on wasm where is_absolute does not recognize rooted paths.
+-    env("XDG_CONFIG_HOME").map(PathBuf::from).filter(|x| x.has_root()).or_else(|| home.map(|h| h.join(".config"))).map(|c| c.join("photocraft"))
++    let platform = if cfg!(target_os = "macos") {
++        Platform::Mac
++    } else if cfg!(windows) {
++        Platform::Windows
++    } else {
++        Platform::Xdg
++    };
++    platform_dir_for(env, platform)
++}
++
++fn platform_dir_for(env: &impl Fn(&str) -> Option<OsString>, platform: Platform) -> Option<PathBuf> {
++    let home = || env("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
++    match platform {
++        Platform::Mac => home().map(|h| h.join("Library/Application Support").join(MAC_PROFILE)),
++        Platform::Windows => env("APPDATA").filter(|a| !a.is_empty()).map(|a| PathBuf::from(a).join(WINDOWS_PROFILE)),
++        // XDG requires absolute paths. On wasm, is_absolute does not recognize rooted paths.
++        Platform::Xdg => env("XDG_CONFIG_HOME").map(PathBuf::from).filter(|x| x.has_root()).or_else(|| home().map(|h| h.join(".config"))).map(|c| c.join(XDG_PROFILE)),
++    }
+ }
+
+ /// The first portable marker file in `exe_dir`, if any.
+@@ -120,9 +141,34 @@
+     use super::*;
+
+     #[test]
++    fn stable_platform_defaults_do_not_point_to_official_photocraft() {
++        let env = |key: &str| match key {
++            "HOME" => Some("test-home".into()),
++            "APPDATA" => Some("test-roaming".into()),
++            _ => None,
++        };
++        assert_eq!(platform_dir_for(&env, Platform::Mac), Some(PathBuf::from("test-home/Library/Application Support/Anemoia Photo")));
++        assert_eq!(platform_dir_for(&env, Platform::Windows), Some(PathBuf::from("test-roaming/Anemoia Photo")));
++        assert_eq!(platform_dir_for(&env, Platform::Xdg), Some(PathBuf::from("test-home/.config/anemoia-photo")));
++    }
++
++    #[test]
++    fn explicit_portable_mode_uses_legacy_compatible_marker_and_folder() {
++        let exe = std::env::temp_dir().join(format!("anemoia-photo-portable-{}", std::process::id()));
++        std::fs::create_dir(&exe).unwrap();
++        std::fs::write(exe.join("PhotoCraft.portable"), []).unwrap();
++        let env = |key: &str| (key == "PHOTOCRAFT_CONFIG_DIR").then(|| OsString::new());
++        let result = resolve(env, Some(&exe));
++        assert_eq!(result.mode, Mode::Portable);
++        assert_eq!(result.dir, Some(exe.join("PhotoCraftData")));
++        assert!(result.warning.is_none());
++        std::fs::remove_dir_all(exe).unwrap();
++    }
++
++    #[test]
+     fn relative_xdg_config_home_is_ignored() {
+         for xdg in ["relative/config", ".", "~/config"] {
+-            for (home, expected) in [(Some("/home/test"), Some("/home/test/.config/photocraft")), (None, None), (Some(""), None)] {
++            for (home, expected) in [(Some("/home/test"), Some("/home/test/.config/anemoia-photo")), (None, None), (Some(""), None)] {
+                 let env = |key: &str| {
+                     match key {
+                         "HOME" => home,
+@@ -139,10 +185,10 @@
+     #[test]
+     fn absolute_and_default_xdg_config_home_still_work() {
+         for (xdg, home, expected) in [
+-            (Some("/config"), Some("/home/test"), Some("/config/photocraft")),
+-            (Some("/config"), None, Some("/config/photocraft")),
+-            (None, Some("/home/test"), Some("/home/test/.config/photocraft")),
+-            (Some(""), Some("/home/test"), Some("/home/test/.config/photocraft")),
++            (Some("/config"), Some("/home/test"), Some("/config/anemoia-photo")),
++            (Some("/config"), None, Some("/config/anemoia-photo")),
++            (None, Some("/home/test"), Some("/home/test/.config/anemoia-photo")),
++            (Some(""), Some("/home/test"), Some("/home/test/.config/anemoia-photo")),
+             (None, None, None),
+             (Some(""), None, None),
+         ] {

@@ -1,0 +1,4 @@
+46803372c7503871fcb08d2990f3f87b903b146b934739782a88b205fa89d0ca  ANEMOIA-MODIFICATIONS.txt
+8a0de8ad6423898d04cf454592b1eec8347e413b62cad2b8175fde23c2f9b353  apps/photocraft/src/app_dirs.rs
+1dde7115c5c36593552910c2b73e21449303e1d184b29b9a7c75847cb3fa9c94  apps/photocraft/src/app_dirs/tests.rs
+8d30c66a1f44b265ad44731f621d7dfccbcccb22007466775450704a34357c84  crates/automation/src/app_dirs.rs

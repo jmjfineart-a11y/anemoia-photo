@@ -1,0 +1,178 @@
+--- a/ANEMOIA-MODIFICATIONS.txt
++++ b/ANEMOIA-MODIFICATIONS.txt
+@@ -8 +8,3 @@
+ The public test build uses an original aperture icon. The manual Mac workflow produces a test disk image without Apple notarization.
++
++Second visual pass: teal distinguishes selections, hovered controls and links. Amber identifies primary actions. Subtle surface changes and spacing replace the prominent decorative dividers, without removing functional control borders. The local contrast check covers the JSON source and a native regression checks the resolved egui interface. The Anemoia palette does not alter documents or exported image colors.
+--- a/crates/ui-egui/src/anemoia-photo.theme.json
++++ b/crates/ui-egui/src/anemoia-photo.theme.json
+@@ -7,7 +7,7 @@
+   "variants": "both",
+   "seeds": {
+     "neutral": "#77736F",
+-    "accent": "#F4A536",
++    "accent": "#A1E2E0",
+     "status": {
+       "good": "#438B69",
+       "warn": "#CF942B",
+@@ -19,7 +19,13 @@
+     "edge": "flat",
+     "knob": "round",
+     "button_radius": 9,
+-    "radius": { "control": 8, "surface": 12, "window": 16, "panel": 12, "button": 9 }
++    "radius": {
++      "control": 8,
++      "surface": 12,
++      "window": 16,
++      "panel": 12,
++      "button": 9
++    }
+   },
+   "dark": {
+     "surface.background": "#222221",
+@@ -32,29 +38,29 @@
+     "surface.knob": "#F7F5F3",
+     "text.normal": "#F7F5F3",
+     "text.muted": "#D6D2CB",
+-    "text.faint": "#BBB5AD",
++    "text.faint": "#C5C0B9",
+     "text.on_accent": "#272726",
+     "text.on_strong": "#272726",
+     "text.on_selected": "#F7F5F3",
+     "line.border": "#55534F",
+-    "line.divider": "#464541",
++    "line.divider": "#30302E",
+     "line.control_edge": "#92908B",
+-    "line.focus": "#FFD18F",
+-    "accent.solid": "#F4A536",
+-    "accent.hover": "#FFC16E",
+-    "accent.pressed": "#DA922A",
+-    "accent.strong": "#F4A536",
++    "line.focus": "#A1E2E0",
++    "accent.solid": "#A1E2E0",
++    "accent.hover": "#C0ECEA",
++    "accent.pressed": "#7ABDBA",
++    "accent.strong": "#F3A33A",
+     "accent.strong_hover": "#FFC16E",
+     "accent.strong_pressed": "#DA922A",
+-    "accent.soft": "#533D24",
+-    "accent.on_soft": "#FFD18F",
+-    "accent.border": "#F4A536",
+-    "accent.text": "#FFD18F",
++    "accent.soft": "#224443",
++    "accent.on_soft": "#BFECEB",
++    "accent.border": "#A1E2E0",
++    "accent.text": "#BFECEB",
+     "state.hover": "#474541",
+     "state.pressed": "#514A40",
+-    "state.selected": "#584327",
+-    "state.selected_hover": "#644B2B",
+-    "state.text_selection": "#584327"
++    "state.selected": "#264B4A",
++    "state.selected_hover": "#305A57",
++    "state.text_selection": "#224443"
+   },
+   "light": {
+     "surface.background": "#ECE9E6",
+@@ -68,27 +74,27 @@
+     "text.normal": "#272726",
+     "text.muted": "#514B44",
+     "text.faint": "#625950",
+-    "text.on_accent": "#272726",
++    "text.on_accent": "#FFFFFF",
+     "text.on_strong": "#272726",
+-    "text.on_selected": "#3B2A12",
++    "text.on_selected": "#153D3C",
+     "line.border": "#ABA39C",
+-    "line.divider": "#DDD8D2",
++    "line.divider": "#FFFFFF",
+     "line.control_edge": "#756B60",
+-    "line.focus": "#6E4004",
+-    "accent.solid": "#F4A536",
+-    "accent.hover": "#FFBD66",
+-    "accent.pressed": "#D88C26",
+-    "accent.strong": "#F4A536",
++    "line.focus": "#285F5E",
++    "accent.solid": "#285F5E",
++    "accent.hover": "#367170",
++    "accent.pressed": "#1D4D4C",
++    "accent.strong": "#F3A33A",
+     "accent.strong_hover": "#FFBD66",
+     "accent.strong_pressed": "#D88C26",
+-    "accent.soft": "#FBE8CC",
+-    "accent.on_soft": "#704106",
+-    "accent.border": "#845010",
+-    "accent.text": "#704106",
++    "accent.soft": "#A1E2E0",
++    "accent.on_soft": "#153D3C",
++    "accent.border": "#386E6C",
++    "accent.text": "#255554",
+     "state.hover": "#EBE5DD",
+     "state.pressed": "#E4D9CA",
+-    "state.selected": "#F9E3C2",
+-    "state.selected_hover": "#F7DAAF",
+-    "state.text_selection": "#F9E3C2"
++    "state.selected": "#C2E8E6",
++    "state.selected_hover": "#A1E2E0",
++    "state.text_selection": "#A1E2E0"
+   }
+ }
+--- a/crates/ui-egui/src/theme/tests.rs
++++ b/crates/ui-egui/src/theme/tests.rs
+@@ -201,7 +201,12 @@
+     assert!(Arc::ptr_eq(dark.library().expect("bundled dark definition"), light.library().expect("bundled light definition")));
+     assert_eq!(dark.tokens().chrome, Color32::from_rgb(0x27, 0x27, 0x26));
+     assert_eq!(light.tokens().chrome, Color32::from_rgb(0xF7, 0xF5, 0xF3));
+-    assert_eq!(dark.tokens().primary_bg, Color32::from_rgb(0xF4, 0xA5, 0x36));
++    let amber = Color32::from_rgb(0xF3, 0xA3, 0x3A);
++    let teal = Color32::from_rgb(0xA1, 0xE2, 0xE0);
++    assert_eq!(dark.tokens().primary_bg, amber);
++    assert_eq!(light.tokens().primary_bg, amber);
++    assert_eq!(dark.tokens().accent, teal);
++    assert_eq!(light.tokens().accent_soft, teal);
+     for theme in [dark, light] {
+         let t = theme.tokens();
+         assert!(t.radius_sm > 0.0);
+@@ -210,3 +215,42 @@
+         assert_ne!(t.accent, t.accent_text);
+     }
+ }
++
++
++#[test]
++fn anemoia_color_roles_stay_readable_on_the_native_editor() {
++    for theme in [AppTheme::anemoia(), AppTheme::anemoia_light()] {
++        let t = theme.tokens();
++        let ctx = egui::Context::default();
++        apply(&ctx, &theme);
++        let style = ctx.global_style();
++        let v = &style.visuals;
++        for surface in [t.chrome, t.dock, t.card, t.field, t.hover, t.pressed] {
++            for (label, foreground) in [
++                ("primary copy", t.text),
++                ("secondary copy", t.text_dim),
++                ("faint copy", t.text_faint),
++                ("link", v.hyperlink_color),
++            ] {
++                assert!(
++                    contrast(foreground, surface) >= 4.5,
++                    "{theme:?}: {label} on {surface:?}"
++                );
++            }
++            assert!(
++                contrast(t.accent_border, surface) >= 3.0,
++                "{theme:?}: interactive boundary on {surface:?}"
++            );
++        }
++
++        assert_eq!(v.widgets.noninteractive.bg_stroke, Stroke::NONE);
++        assert!(!v.indent_has_left_vline);
++        assert_eq!(v.widgets.hovered.bg_stroke.color, t.accent_border);
++        assert_eq!(v.widgets.active.bg_stroke.color, t.accent_border);
++        assert_ne!(t.primary_bg, t.accent);
++        assert!(contrast(t.primary_text, t.primary_bg) >= 4.5);
++        assert!(contrast(t.text, t.row_selected) >= 4.5);
++        assert!(contrast(t.text, v.selection.bg_fill) >= 4.5);
++        assert!(contrast(v.selection.stroke.color, v.selection.bg_fill) >= 3.0);
++    }
++}

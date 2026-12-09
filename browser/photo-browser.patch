@@ -1,0 +1,245 @@
+--- a/apps/photocraft-web/index.html
++++ b/apps/photocraft-web/index.html
+@@ -3,28 +3,28 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+-  <title>PhotoCraft</title>
++  <title>Anemoia Photo</title>
+   <link data-trunk rel="rust" data-bin="photocraft-web" data-cargo-profile="wasm-release" data-cargo-features="heif" data-wasm-opt="z" data-wasm-opt-params="--converge" data-weak-refs />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #262626; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #222020; }
+     #photocraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+     #photocraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      padding: 0 16px; text-align: center; color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; }
++      padding: 0 16px; text-align: center; color: #E2DAD1; font: 14px system-ui, sans-serif; pointer-events: none; }
+     #photocraft_loading p { margin: 0 0 8px; max-width: 420px; line-height: 1.5; }
+-    #photocraft_loading a { color: #e0e0e0; pointer-events: auto; }
++    #photocraft_loading a { color: #A1E2E0; pointer-events: auto; }
+     /* The app removes this element once it runs. If the WebAssembly never downloads or doesn't match
+        this page, no Rust runs to say so, so the page itself shows what to do after a while. */
+-    #photocraft_stalled { color: #8c8c8c; visibility: hidden; animation: photocraft-stalled 0s 20s forwards; }
++    #photocraft_stalled { color: #C0B6AC; visibility: hidden; animation: photocraft-stalled 0s 20s forwards; }
+     @keyframes photocraft-stalled { to { visibility: visible; } }
+     /* Revealed by the app when the module traps (an allocation it could not satisfy, or a panic):
+        the page would otherwise sit on the last frame, frozen. Static text, so it shows even if Rust
+        can no longer build any. */
+     #photocraft_stopped { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      padding: 0 16px; text-align: center; color: #e0e0e0; background: rgba(38, 38, 38, 0.92); font: 14px system-ui, sans-serif; pointer-events: auto; }
++      padding: 0 16px; text-align: center; color: #A1E2E0; background: rgba(34, 32, 32, 0.95); font: 14px system-ui, sans-serif; pointer-events: auto; }
+     #photocraft_stopped[hidden] { display: none; }
+     #photocraft_stopped p { margin: 0 0 8px; max-width: 460px; line-height: 1.5; }
+-    #photocraft_stopped a { color: #ffffff; }
+-    #photocraft_stopped_detail { color: #b8b8b8; }
++    #photocraft_stopped a { color: #A1E2E0; }
++    #photocraft_stopped_detail { color: #E2DAD1; }
+   </style>
+   <noscript>
+     <style>#photocraft_loading > p { display: none; }</style>
+@@ -34,15 +34,15 @@
+   <canvas id="photocraft_canvas"></canvas>
+   <div id="photocraft_loading">
+     <noscript>
+-      <p>PhotoCraft needs JavaScript to run. Allow JavaScript for this site, then <a href="">Reload</a> to start.</p>
++      <p>Anemoia Photo needs JavaScript to run. Allow JavaScript for this site, then <a href="">Reload</a> to start.</p>
+     </noscript>
+-    <p>Loading PhotoCraft&hellip;</p>
+-    <p id="photocraft_stalled">This is taking longer than usual. If PhotoCraft doesn't start, its files may have failed to
++    <p role="status" style="color: #F3A33A">Loading Anemoia Photo&hellip;</p>
++    <p id="photocraft_stalled">This is taking longer than usual. If Anemoia Photo doesn't start, its files may have failed to
+       download or come from a different version of this page. <a href="">Reload</a> to try again; the browser
+       console lists what failed.</p>
+   </div>
+   <div id="photocraft_stopped" hidden role="alert">
+-    <p><strong>PhotoCraft stopped.</strong></p>
++    <p><strong>Anemoia Photo stopped.</strong></p>
+     <p>Changes since the last save in this tab can't be recovered. <a href="">Reload</a> to start again.</p>
+     <p id="photocraft_stopped_detail"></p>
+   </div>
+--- a/apps/photocraft-web-boot/index.html
++++ b/apps/photocraft-web-boot/index.html
+@@ -3,28 +3,28 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+-  <title>PhotoCraft</title>
++  <title>Anemoia Photo</title>
+   <link data-trunk rel="rust" data-bin="photocraft-web-boot" data-cargo-profile="wasm-release" data-wasm-opt="z" data-wasm-opt-params="--converge" data-weak-refs />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #262626; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #222020; }
+     #photocraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+     #photocraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      padding: 0 16px; text-align: center; color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; }
++      padding: 0 16px; text-align: center; color: #E2DAD1; font: 14px system-ui, sans-serif; pointer-events: none; }
+     #photocraft_loading p { margin: 0 0 8px; max-width: 420px; line-height: 1.5; }
+-    #photocraft_loading a { color: #e0e0e0; pointer-events: auto; }
++    #photocraft_loading a { color: #A1E2E0; pointer-events: auto; }
+     /* The app removes this element once it runs. If the WebAssembly never downloads or doesn't match
+        this page, no Rust runs to say so, so the page itself shows what to do after a while. */
+-    #photocraft_stalled { color: #8c8c8c; visibility: hidden; animation: photocraft-stalled 0s 20s forwards; }
++    #photocraft_stalled { color: #C0B6AC; visibility: hidden; animation: photocraft-stalled 0s 20s forwards; }
+     @keyframes photocraft-stalled { to { visibility: visible; } }
+     /* Revealed by the app when the module traps (an allocation it could not satisfy, or a panic):
+        the page would otherwise sit on the last frame, frozen. Static text, so it shows even if Rust
+        can no longer build any. */
+     #photocraft_stopped { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      padding: 0 16px; text-align: center; color: #e0e0e0; background: rgba(38, 38, 38, 0.92); font: 14px system-ui, sans-serif; pointer-events: auto; }
++      padding: 0 16px; text-align: center; color: #A1E2E0; background: rgba(34, 32, 32, 0.95); font: 14px system-ui, sans-serif; pointer-events: auto; }
+     #photocraft_stopped[hidden] { display: none; }
+     #photocraft_stopped p { margin: 0 0 8px; max-width: 460px; line-height: 1.5; }
+-    #photocraft_stopped a { color: #ffffff; }
+-    #photocraft_stopped_detail { color: #b8b8b8; }
++    #photocraft_stopped a { color: #A1E2E0; }
++    #photocraft_stopped_detail { color: #E2DAD1; }
+   </style>
+   <noscript>
+     <style>#photocraft_loading > p { display: none; }</style>
+@@ -34,15 +34,15 @@
+   <canvas id="photocraft_canvas"></canvas>
+   <div id="photocraft_loading">
+     <noscript>
+-      <p>PhotoCraft needs JavaScript to run. Allow JavaScript for this site, then <a href="">Reload</a> to start.</p>
++      <p>Anemoia Photo needs JavaScript to run. Allow JavaScript for this site, then <a href="">Reload</a> to start.</p>
+     </noscript>
+-    <p>Loading PhotoCraft&hellip;</p>
+-    <p id="photocraft_stalled">This is taking longer than usual. If PhotoCraft doesn't start, its files may have failed to
++    <p role="status" style="color: #F3A33A">Loading Anemoia Photo&hellip;</p>
++    <p id="photocraft_stalled">This is taking longer than usual. If Anemoia Photo doesn't start, its files may have failed to
+       download or come from a different version of this page. <a href="">Reload</a> to try again; the browser
+       console lists what failed.</p>
+   </div>
+   <div id="photocraft_stopped" hidden role="alert">
+-    <p><strong>PhotoCraft stopped.</strong></p>
++    <p><strong>Anemoia Photo stopped.</strong></p>
+     <p>Changes since the last save in this tab can't be recovered. <a href="">Reload</a> to start again.</p>
+     <p id="photocraft_stopped_detail"></p>
+   </div>
+--- a/apps/photocraft-web/src/web.rs
++++ b/apps/photocraft-web/src/web.rs
+@@ -95,7 +95,7 @@
+                 canvas,
+                 options,
+                 Box::new(move |cc| {
+-                    PhotocraftApp::setup_context(&cc.egui_ctx, AppTheme::pro());
++                    PhotocraftApp::setup_context(&cc.egui_ctx, AppTheme::default());
+                     let inbox: Inbox = Arc::default();
+                     let place_inbox: PlaceInbox = Arc::default();
+                     let served: Served = Arc::default();
+@@ -118,7 +118,6 @@
+                         );
+                     }
+                     listen_pen(&pen_target, app.stylus.feed.clone());
+-                    app.set_theme(&cc.egui_ctx, AppTheme::pro());
+                     if let Some(rs) = cc.wgpu_render_state.clone()
+                         && !force_cpu
+                     {
+@@ -145,7 +144,7 @@
+         if let Some(el) = document.get_element_by_id("photocraft_loading") {
+             match result {
+                 Ok(()) => el.remove(),
+-                Err(e) => el.set_inner_html(&format!("<p>PhotoCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
++                Err(e) => el.set_inner_html(&format!("<p>Anemoia Photo failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+             }
+         }
+     });
+@@ -609,7 +608,7 @@
+     }
+ }
+ 
+-const PREFS_KEY: &str = "photocraft.preferences";
++const PREFS_KEY: &str = "anemoia.photo.preferences";
+ 
+ fn local_storage() -> Option<web_sys::Storage> {
+     web_sys::window()?.local_storage().ok().flatten()
+@@ -655,7 +654,7 @@
+ /// Trigger a browser download of `bytes` named after the last component of `path`.
+ fn download(path: &str, bytes: &[u8]) -> Result<(), String> {
+     let js = |e: wasm_bindgen::JsValue| format!("{e:?}");
+-    let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "photocraft".into());
++    let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "anemoia-photo".into());
+     let window = web_sys::window().ok_or("no window")?;
+     let document = window.document().ok_or("no document")?;
+     let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+--- a/apps/photocraft-web/src/indexed_presets.rs
++++ b/apps/photocraft-web/src/indexed_presets.rs
+@@ -13,7 +13,7 @@
+ use crate::preset_bridge::{ActionKeys, Batch, Bridge, MAX_RECORDS, WriteError, record_limit};
+ use photocraft_engine::preset_store::{ACTIONS_FILE, MAX_ACTIONS_BYTES, MAX_STORE_BYTES};
+ 
+-const DATABASE: &str = "photocraft.presets";
++const DATABASE: &str = "anemoia.photo.presets";
+ const FILES: &str = "files";
+ const TIMEOUT_MS: f64 = 10_000.0;
+ 
+--- a/apps/photocraft-web-boot/src/main.rs
++++ b/apps/photocraft-web-boot/src/main.rs
+@@ -246,7 +246,7 @@
+             held.push(chunk);
+         }
+         let Some(payload) = super::payload(&head) else {
+-            let e = JsValue::from_str("the download is not PhotoCraft's WebAssembly");
++            let e = JsValue::from_str("the download is not Anemoia Photo's WebAssembly");
+             // Stops the rest of the download, which nothing will read.
+             let _ = reader.cancel_with_reason(&e);
+             return Err(e);
+@@ -328,12 +328,12 @@
+                     Ok(()) => return,
+                     Err(e) => e,
+                 };
+-                web_sys::console::error_2(&JsValue::from_str("photocraft-web-boot: could not start PhotoCraft:"), &error);
++                web_sys::console::error_2(&JsValue::from_str("photocraft-web-boot: could not start Anemoia Photo:"), &error);
+                 let Some(&wait) = RETRY_AFTER.get(attempt) else {
+-                    say("PhotoCraft couldn't be downloaded. Check your connection, then try again: ", true);
++                    say("Anemoia Photo couldn't be downloaded. Check your connection, then try again: ", true);
+                     return;
+                 };
+-                say("Loading PhotoCraft\u{2026} (the download failed, trying again)", false);
++                say("Loading Anemoia Photo\u{2026} (the download failed, trying again)", false);
+                 sleep(wait).await;
+                 attempt += 1;
+             }
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/photocraft-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-photo-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: trunk (brew install trunk / cargo install trunk --locked) and the wasm32-unknown-unknown
+-# target. The zip holds a self-contained static site in photocraft-web-<version>/ that works
++# target. The zip holds a self-contained static site in anemoia-photo-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ #
+ # The site holds the app's wasm gzipped and cut into parts (app/), started by the small
+@@ -29,8 +29,8 @@
+     rm -f "$INDEX.sed"
+     grep -q -- '--converge' "$INDEX" && { echo "error: --converge still in $INDEX" >&2; exit 1; }
+   fi
+-  (cd "$ROOT/apps/photocraft-web" && trunk build --release)
+-  (cd "$ROOT/apps/photocraft-web-boot" && trunk build --release)
++  (cd "$ROOT/apps/photocraft-web" && trunk build --release --locked)
++  (cd "$ROOT/apps/photocraft-web-boot" && trunk build --release --locked)
+ fi
+ 
+ APP="$ROOT/dist/web"       # the app: index.html, wasm-bindgen glue, one .wasm
+@@ -65,7 +65,7 @@
+ GLUE="$APP/$STEM.js"
+ [[ -f "$GLUE" ]] || { echo "error: $GLUE missing" >&2; exit 1; }
+ 
+-NAME="photocraft-web-$VERSION"
++NAME="anemoia-photo-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME/app"
+@@ -89,6 +89,7 @@
+ cp "$HERE/_headers" "$HERE/.htaccess" "$WORK/$NAME/"
+ cp "$HERE/README.md" "$WORK/$NAME/HOSTING.md"
+ copy_docs "$WORK/$NAME"
++cp "$ROOT/ANEMOIA-MODIFICATIONS.txt" "$ROOT/assets/fonts/OFL-Megrim.txt" "$WORK/$NAME/"
+ # Optional served fonts (README.md › Fonts): PHOTOCRAFT_WEB_FONTS_DIR=<a craft-fonts checkout, or any
+ # folder with a fonts/manifest.txt in its format> copies the manifest, every font and licence file
+ # it lists into the site, at the same paths. The wasm is unchanged; the app fetches fonts on demand.
