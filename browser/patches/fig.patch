@@ -1,0 +1,49 @@
+diff --git a/apps/figcraft-web/index.html b/apps/figcraft-web/index.html
+--- a/apps/figcraft-web/index.html
++++ b/apps/figcraft-web/index.html
+@@ -3,7 +3,10 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+-  <title>FigCraft</title>
++  <title>Anemoia Fig</title>
++    <meta name="application-name" content="Anemoia Fig">
++    <meta name="theme-color" content="#222628">
++    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23222628%22/%3E%3Cpath%20d%3D%22M14%2048%2032%2012%2050%2048h-8l-10-22-10%2022z%22%20fill%3D%22%23a1e2e0%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%224%22%20fill%3D%22%23f3a33a%22/%3E%3C/svg%3E">
+   <link data-trunk rel="rust" data-bin="figcraft-web" data-cargo-profile="web-release" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int --enable-sign-ext --enable-reference-types --enable-multivalue --enable-simd --low-memory-unused --zero-filled-memory --reorder-functions --const-hoisting" data-weak-refs />
+   <style>
+     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #f5f5f5; }
+@@ -14,14 +17,14 @@
+     #figcraft_stopped { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+       padding: 16px; text-align: center; color: #1e1e1e; background: rgba(245, 245, 245, 0.92); font: 14px/1.5 system-ui, sans-serif; }
+     @media (prefers-color-scheme: dark) {
+-      html, body { background: #2c2c2c; }
++      html, body { background: #222628; }
+       #figcraft_loading { color: #b8b8b8; }
+-      #figcraft_stopped { color: #f0f0f0; background: rgba(44, 44, 44, 0.92); }
++      #figcraft_stopped { color: #f0f0f0; background: rgba(34, 38, 40, 0.92); }
+     }
+   </style>
+ </head>
+ <body>
+   <canvas id="figcraft_canvas"></canvas>
+-  <div id="figcraft_loading">Loading FigCraft&hellip;</div>
++  <div id="figcraft_loading">Loading Anemoia Fig&hellip;</div>
+ </body>
+ </html>
+diff --git a/apps/figcraft-web/src/web.rs b/apps/figcraft-web/src/web.rs
+--- a/apps/figcraft-web/src/web.rs
++++ b/apps/figcraft-web/src/web.rs
+@@ -10,10 +10,10 @@
+ /// What the page shows once it stopped on an internal error (styled in `index.html`).
+ const STOPPED_ID: &str = "figcraft_stopped";
+ /// The local storage key your name is kept under ([`crate::kept`]).
+-const NAME_KEY: &str = "figcraft.userName";
++const NAME_KEY: &str = "anemoia.fig.userName";
+ /// The local storage key the recovery copies are kept under ([`crate::recovery`]): a JSON list of
+ /// base64 `.figcraft` files.
+-const RECOVERY_KEY: &str = "figcraft.recovery";
++const RECOVERY_KEY: &str = "anemoia.fig.recovery";
+ 
+ thread_local! {
+     /// The files with unsaved changes as of the last frame, for the panic hook ([`crate::recovery`]).

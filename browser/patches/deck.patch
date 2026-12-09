@@ -1,0 +1,120 @@
+diff --git a/apps/deckcraft-web/index.html b/apps/deckcraft-web/index.html
+--- a/apps/deckcraft-web/index.html
++++ b/apps/deckcraft-web/index.html
+@@ -3,18 +3,18 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+-  <title>DeckCraft</title>
++  <title>Anemoia Deck</title>
++  <link data-trunk rel="icon" href="../../assets/app-icon/anemoia-deck.png" />
+   <link data-trunk rel="rust" data-bin="deckcraft-web" data-wasm-opt="z" data-weak-refs />
+-  <link data-trunk rel="icon" href="../../assets/app-icon/deckcraft.ico" />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #262626; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #24282a; }
+     #deckcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+     #deckcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; }
++      color: #a1e2e0; font: 14px system-ui, sans-serif; pointer-events: none; }
+   </style>
+ </head>
+ <body>
+   <canvas id="deckcraft_canvas"></canvas>
+-  <div id="deckcraft_loading">Loading DeckCraft&hellip;</div>
++  <div id="deckcraft_loading">Loading Anemoia Deck&hellip;</div>
+ </body>
+ </html>
+diff --git a/apps/deckcraft-web/src/host.rs b/apps/deckcraft-web/src/host.rs
+--- a/apps/deckcraft-web/src/host.rs
++++ b/apps/deckcraft-web/src/host.rs
+@@ -133,7 +133,7 @@
+             let Message::Open { name, data } = message else { return };
+             if data.size() >= MAX_OPEN_BYTES {
+                 log::warn!("host file {name} is 2 GiB or larger; not opened");
+-                let _ = host.post_failed(&format!("{name} is 2 GiB or larger, which DeckCraft's web build cannot open"), None);
++                let _ = host.post_failed(&format!("{name} is 2 GiB or larger, which Anemoia Deck cannot open in the browser"), None);
+                 return;
+             }
+             let FileData::Bytes(array) = data else {
+diff --git a/apps/deckcraft-web/src/presenter.rs b/apps/deckcraft-web/src/presenter.rs
+--- a/apps/deckcraft-web/src/presenter.rs
++++ b/apps/deckcraft-web/src/presenter.rs
+@@ -9,7 +9,7 @@
+ 
+ const MAX_MESSAGE: usize = 16 * 1024 * 1024;
+ const MAX_COMMANDS: usize = 64;
+-const PREFIX: &str = "#deckcraft-presenter=";
++const PREFIX: &str = "#anemoia-deck-presenter=";
+ fn error(e: wasm_bindgen::JsValue) -> String {
+     format!("{e:?}")
+ }
+@@ -96,7 +96,7 @@
+         let Ok(element) = document.create_element("button") else { return };
+         let Ok(button) = element.dyn_into::<web_sys::HtmlElement>() else { return };
+         button.set_text_content(Some("Open presenter window"));
+-        let _ = button.set_attribute("style", "position:fixed;top:12px;right:12px;z-index:9999;padding:12px;color:white;background:#333;border:1px solid #aaa;border-radius:4px;cursor:pointer");
++        let _ = button.set_attribute("style", "position:fixed;top:12px;right:12px;z-index:9999;padding:12px;color:#24282a;background:#f3a33a;border:0;border-radius:6px;cursor:pointer");
+         let weak: Weak<RefCell<State>> = Rc::downgrade(&self.state);
+         let button_copy = button.clone();
+         let callback = Closure::new(move |_event: web_sys::Event| {
+@@ -262,7 +262,7 @@
+         });
+         window.add_event_listener_with_callback("message", listener.as_ref().unchecked_ref()).map_err(error)?;
+         if let Some(document) = window.document() {
+-            document.set_title("Presenter View — DeckCraft");
++            document.set_title("Presenter View: Anemoia Deck");
+         }
+         let popup = Self { token, origin, opener, snapshot, last_received, listener, view: View::default() };
+         send(&popup.opener, &popup.origin, serde_json::json!({"kind":"ready","token":popup.token}))?;
+diff --git a/apps/deckcraft-web/src/web.rs b/apps/deckcraft-web/src/web.rs
+--- a/apps/deckcraft-web/src/web.rs
++++ b/apps/deckcraft-web/src/web.rs
+@@ -97,7 +97,7 @@
+         if let Some(el) = document.get_element_by_id(LOADING_ID) {
+             match result {
+                 Ok(()) => el.remove(),
+-                Err(e) => el.set_inner_html(&format!("<p>DeckCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
++                Err(e) => el.set_inner_html(&format!("<p>Anemoia Deck failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+             }
+         }
+     });
+diff --git a/packaging/web/README.md b/packaging/web/README.md
+--- a/packaging/web/README.md
++++ b/packaging/web/README.md
+@@ -1,7 +1,7 @@
+-# Hosting DeckCraft for the web
++# Hosting Anemoia Deck for the web
+ 
+-`deckcraft-web-<version>.zip` (from the GitHub release, or `packaging/web/package.sh`) holds a
+-static site in `deckcraft-web-<version>/`:
++`anemoia-deck-web-<version>.zip` (from `packaging/web/package.sh`) holds a
++static site in `anemoia-deck-web-<version>/`:
+ 
+ | File | What it is |
+ |---|---|
+diff --git a/packaging/web/package.sh b/packaging/web/package.sh
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/deckcraft-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-deck-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: trunk (brew install trunk / cargo install trunk --locked) and the wasm32-unknown-unknown
+-# target. The zip holds a self-contained static site in deckcraft-web-<version>/ that works
++# target. The zip holds a self-contained static site in anemoia-deck-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ set -euo pipefail
+ # shellcheck source=../common.sh
+@@ -24,7 +24,7 @@
+   exit 1
+ fi
+ 
+-NAME="deckcraft-web-$VERSION"
++NAME="anemoia-deck-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME"

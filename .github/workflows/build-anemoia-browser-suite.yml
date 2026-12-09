@@ -1,0 +1,69 @@
+name: Build the other 16 Anemoia apps for the browser
+on:
+  push:
+    branches: [main]
+    paths: [browser/suite-queue.txt]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: all or one app ID
+        default: all
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    if: "${{ !github.event.repository.private }}"
+    runs-on: ubuntu-24.04
+    env:
+      REQUESTED_APP: ${{ inputs.app }}
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          apps = json.loads(Path('suite/source-index.json').read_text())['apps']
+          selected = os.environ.get('REQUESTED_APP') or Path('browser/suite-queue.txt').read_text().splitlines()[0]
+          matrix = [{'id': r['id'], 'name':('Anemoia Animate' if r['id']=='ani' else r['name'])} for r in apps if r['id'] != 'photo' and selected in ('all',r['id'])]
+          if not matrix: raise SystemExit('Select all or a valid suite app ID')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print('matrix='+json.dumps({'include':matrix}),file=f)
+          PY
+  browser:
+    needs: select
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    permissions:
+      contents: write
+    env:
+      APP: ${{ matrix.id }}
+      APP_NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile and package the browser editor
+        run: bash browser/package-suite-app.sh "$APP"
+      - name: Verify launch in Chromium from a subpath
+        run: bash browser/smoke-site.sh "$RUNNER_TEMP/Anemoia-$APP-Browser.zip" "$APP_NAME"
+      - name: Save a draft test package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/Anemoia-$APP-Browser.zip"
+          gh release create "web-test-${APP}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$zip" "$zip.sha256" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "$APP_NAME browser test" --notes "Unpublished static browser package. Chromium page and WebAssembly load checked, not desktop parity or file format fidelity."

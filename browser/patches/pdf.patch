@@ -1,0 +1,47 @@
+diff --git a/apps/pdfcraft-web/index.html b/apps/pdfcraft-web/index.html
+--- a/apps/pdfcraft-web/index.html
++++ b/apps/pdfcraft-web/index.html
+@@ -3,14 +3,17 @@
+   <head>
+     <meta charset="utf-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+-    <title>PdfCraft</title>
++    <title>Anemoia PDF</title>
++    <meta name="application-name" content="Anemoia PDF">
++    <meta name="theme-color" content="#222628">
++    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23222628%22/%3E%3Cpath%20d%3D%22M14%2048%2032%2012%2050%2048h-8l-10-22-10%2022z%22%20fill%3D%22%23a1e2e0%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%224%22%20fill%3D%22%23f3a33a%22/%3E%3C/svg%3E">
+     <link data-trunk rel="rust" data-wasm-opt="z" />
+     <!-- Recognises text off the page's thread (crates/ui-egui/src/workflows/ocr_web.rs). -->
+     <link data-trunk rel="rust" href="../pdfcraft-ocr-worker/Cargo.toml" data-type="worker" data-loader-shim data-bindgen-target="web" data-wasm-opt="3" />
+     <style>
+       html, body { margin: 0; height: 100%; overflow: hidden; background: #f1f1f3; }
+       canvas { width: 100%; height: 100%; display: block; outline: none; }
+-      @media (prefers-color-scheme: dark) { html, body { background: #19191c; } }
++      @media (prefers-color-scheme: dark) { html, body { background: #222628; } }
+     </style>
+   </head>
+   <body>
+diff --git a/apps/pdfcraft-web/src/main.rs b/apps/pdfcraft-web/src/main.rs
+--- a/apps/pdfcraft-web/src/main.rs
++++ b/apps/pdfcraft-web/src/main.rs
+@@ -22,7 +22,7 @@
+                 canvas,
+                 options,
+                 Box::new(|cc| {
+-                    // `settings::open()` is a store over `craft::settings::LocalStorageFiles` on wasm32, with the former PrintCraft key migrated.
++                    // The web settings store uses an Anemoia namespace and does not import the upstream browser profile.
+                     let settings = pdfcraft_ui_egui::settings::open();
+                     install_runtime(cc, startup_lang(settings.get().behavior.language.as_deref()))?;
+                     let ctx = cc.egui_ctx.clone();
+diff --git a/crates/ui-egui/src/app/settings.rs b/crates/ui-egui/src/app/settings.rs
+--- a/crates/ui-egui/src/app/settings.rs
++++ b/crates/ui-egui/src/app/settings.rs
+@@ -340,7 +340,7 @@
+         if is_nightly() || cfg!(target_os = "macos") { craft::settings::OpenOptions::new(location) } else { craft::settings::OpenOptions::new(location).legacy(legacy_files()) }
+     };
+     #[cfg(target_arch = "wasm32")]
+-    let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(PathBuf::from(PdfCraftSettings::APP_ID)))
++    let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(PathBuf::from("anemoia-pdf")))
+         .files(std::sync::Arc::new(craft::settings::LocalStorageFiles::new(4 << 20)));
+     Store::open_with(options).0
+ }

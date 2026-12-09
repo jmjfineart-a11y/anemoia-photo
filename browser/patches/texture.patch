@@ -1,0 +1,89 @@
+diff --git a/apps/texturecraft-web/index.html b/apps/texturecraft-web/index.html
+--- a/apps/texturecraft-web/index.html
++++ b/apps/texturecraft-web/index.html
+@@ -4,30 +4,33 @@
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+   <meta name="color-scheme" content="dark">
+-  <title>TextureCraft</title>
++  <title>Anemoia Texture</title>
++    <meta name="application-name" content="Anemoia Texture">
++    <meta name="theme-color" content="#222628">
++    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23222628%22/%3E%3Cpath%20d%3D%22M14%2048%2032%2012%2050%2048h-8l-10-22-10%2022z%22%20fill%3D%22%23a1e2e0%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%224%22%20fill%3D%22%23f3a33a%22/%3E%3C/svg%3E">
+   <link data-trunk rel="copy-file" href="../../vendor/egui-phosphor/res/Phosphor.ttf" />
+   <link data-trunk rel="copy-file" href="../../assets/hdr/studio_small_09_512.hdr" />
+   <link rel="preload" href="Phosphor.ttf" as="fetch" crossorigin />
+   <link rel="preload" href="studio_small_09_512.hdr" as="fetch" crossorigin />
+   <link data-trunk rel="rust" data-bin="texturecraft-web" data-cargo-profile="wasm-release" data-wasm-opt="z" data-compression-algorithm="gzip" data-compression-level="best" data-weak-refs />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #1c1c1c; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #222628; }
+     /* Touch and pen strokes paint and orbit; the browser must not scroll, zoom or select. */
+     #texturecraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none;
+       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+     #texturecraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      gap: 12px; padding: 0 16px; text-align: center; color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; background: #1c1c1c; }
++      gap: 12px; padding: 0 16px; text-align: center; color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; background: #222628; }
+     #texturecraft_loading h1 { margin: 0; color: #f2f2f2; font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
+     #texturecraft_loading p { margin: 0; max-width: 420px; line-height: 1.5; }
+     #texturecraft_loading a { color: #e0e0e0; pointer-events: auto; }
+     /* Indeterminate while the WebAssembly downloads (the page has no script to measure it); the
+        app sets its value through the startup steps once it runs. */
+-    #texturecraft_progress { width: min(280px, 70vw); height: 4px; border: 0; border-radius: 2px; background: #333; color: #2f86eb; accent-color: #2f86eb; }
++    #texturecraft_progress { width: min(280px, 70vw); height: 4px; border: 0; border-radius: 2px; background: #333; color: #a1e2e0; accent-color: #a1e2e0; }
+     #texturecraft_progress::-webkit-progress-bar { background: #333; border-radius: 2px; }
+-    #texturecraft_progress::-webkit-progress-value { background: #2f86eb; border-radius: 2px; }
+-    #texturecraft_progress::-moz-progress-bar { background: #2f86eb; border-radius: 2px; }
++    #texturecraft_progress::-webkit-progress-value { background: #a1e2e0; border-radius: 2px; }
++    #texturecraft_progress::-moz-progress-bar { background: #a1e2e0; border-radius: 2px; }
+     /* Styled progress bars lose the native "busy" animation: a sweep stands in while downloading. */
+-    #texturecraft_progress:indeterminate { background: linear-gradient(90deg, #333 0%, #2f86eb 50%, #333 100%) 0 0 / 300% 100%;
++    #texturecraft_progress:indeterminate { background: linear-gradient(90deg, #333 0%, #a1e2e0 50%, #333 100%) 0 0 / 300% 100%;
+       animation: texturecraft-busy 1.4s linear infinite; }
+     #texturecraft_progress:indeterminate::-webkit-progress-bar { background: transparent; }
+     #texturecraft_progress:indeterminate::-moz-progress-bar { background: transparent; }
+@@ -42,10 +45,10 @@
+ <body>
+   <canvas id="texturecraft_canvas"></canvas>
+   <div id="texturecraft_loading" role="status" aria-live="polite">
+-    <h1>TextureCraft</h1>
+-    <progress id="texturecraft_progress" max="1" aria-label="Loading TextureCraft"></progress>
++    <h1>Anemoia Texture</h1>
++    <progress id="texturecraft_progress" max="1" aria-label="Loading Anemoia Texture"></progress>
+     <p id="texturecraft_status">Downloading&hellip;</p>
+-    <p id="texturecraft_stalled">This is taking longer than usual. If TextureCraft doesn't start, its files may have failed to
++    <p id="texturecraft_stalled">This is taking longer than usual. If Anemoia Texture doesn't start, its files may have failed to
+       download or come from a different version of this page. <a href="">Reload</a> to try again; the browser
+       console lists what failed.</p>
+   </div>
+diff --git a/crates/ui-egui/src/export_templates.rs b/crates/ui-egui/src/export_templates.rs
+--- a/crates/ui-egui/src/export_templates.rs
++++ b/crates/ui-egui/src/export_templates.rs
+@@ -875,7 +875,7 @@
+ }
+ 
+ #[cfg(target_arch = "wasm32")]
+-const STORAGE_KEY: &str = "export_presets";
++const STORAGE_KEY: &str = if cfg!(target_arch = "wasm32") { "anemoia.texture.export_presets" } else { "export_presets" };
+ 
+ /// Keep the user's templates in the app storage (the web has no library folder).
+ pub fn save_library(app: &TextureCraftApp, storage: &mut dyn eframe::Storage) {
+diff --git a/crates/ui-egui/src/ui_state_store.rs b/crates/ui-egui/src/ui_state_store.rs
+--- a/crates/ui-egui/src/ui_state_store.rs
++++ b/crates/ui-egui/src/ui_state_store.rs
+@@ -6,13 +6,13 @@
+ use crate::UiState;
+ 
+ /// eframe storage key of the UI state as JSON, where there is no file
+-const STORAGE_KEY: &str = "ui.json";
++const STORAGE_KEY: &str = if cfg!(target_arch = "wasm32") { "anemoia.texture.ui.json" } else { "ui.json" };
+ 
+ /// Name of the UI state in eframe's storage, before the extension, for the copies of unreadable states kept there
+ const STORAGE_STEM: &str = "ui";
+ 
+ /// eframe storage key under which earlier builds kept the UI state, as RON
+-const RON_STORAGE_KEY: &str = "ui";
++const RON_STORAGE_KEY: &str = if cfg!(target_arch = "wasm32") { "anemoia.texture.ui" } else { "ui" };
+ /// Textures moved from index 8 to index 6 when procedurals joined that type
+ const LEGACY_TEXTURES_TAB: usize = 8;
+ const TEXTURES_TAB: usize = 6;

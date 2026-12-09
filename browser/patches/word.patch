@@ -1,0 +1,138 @@
+diff --git a/apps/wordcraft-web/index.html b/apps/wordcraft-web/index.html
+--- a/apps/wordcraft-web/index.html
++++ b/apps/wordcraft-web/index.html
+@@ -3,18 +3,18 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+-  <title>WordCraft</title>
+-  <link data-trunk rel="icon" href="../../assets/app-icon/wordcraft.ico" />
++  <title>Anemoia Word</title>
++  <link data-trunk rel="icon" href="../../assets/app-icon/anemoia-word.png" />
+   <link data-trunk rel="rust" data-bin="wordcraft-web" data-wasm-opt="z" data-weak-refs />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #e6e6e6; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f2f5f4; }
+     #wordcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+     #wordcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      color: #555; font: 14px system-ui, sans-serif; pointer-events: none; }
++      color: #21635f; font: 14px system-ui, sans-serif; pointer-events: none; }
+   </style>
+ </head>
+ <body>
+   <canvas id="wordcraft_canvas"></canvas>
+-  <div id="wordcraft_loading">Loading WordCraft&hellip;</div>
++  <div id="wordcraft_loading">Loading Anemoia Word&hellip;</div>
+ </body>
+ </html>
+diff --git a/apps/wordcraft-web/src/prefs.rs b/apps/wordcraft-web/src/prefs.rs
+--- a/apps/wordcraft-web/src/prefs.rs
++++ b/apps/wordcraft-web/src/prefs.rs
+@@ -1,6 +1,6 @@
+ //! Preferences between visits (#2132): the same [`Prefs`] the desktop app keeps in its settings
+ //! file (theme, interface size, recent symbols, editing options…), kept by the settings store in the
+-//! browser's `localStorage`. A value stored by an earlier build under `wordcraft.ui` is imported once.
++//! browser's `localStorage` under Anemoia's namespace. No stock WordCraft values are imported.
+ 
+ use craft::settings::SharedSettings;
+ use wordcraft_ui_egui::prefs::Prefs;
+@@ -12,15 +12,13 @@
+     use std::sync::Arc;
+     use std::time::Duration;
+ 
+-    use craft::settings::{LegacyFile, LocalStorageFiles, Location, OpenOptions, SettingsStore};
+-    use wordcraft_ui_egui::prefs::legacy_ui_json_slots;
++    use craft::settings::{LocalStorageFiles, Location, OpenOptions, SettingsStore};
+ 
+     /// Largest stored value read back (`localStorage` holds about 5 MB per site).
+     const MAX_STORED: usize = 4 << 20;
+-    let options = OpenOptions::new(Location::Dir("wordcraft".into()))
++    let options = OpenOptions::new(Location::Dir("anemoia-word".into()))
+         .files(Arc::new(LocalStorageFiles::new(MAX_STORED)))
+-        .debounce(Duration::ZERO)
+-        .legacy(vec![LegacyFile { paths: vec!["wordcraft.ui".into()], parse: legacy_ui_json_slots }]);
++        .debounce(Duration::ZERO);
+     let (store, report) = SettingsStore::open_with(options);
+     (SharedSettings::new(store), report)
+ }
+diff --git a/apps/wordcraft-web/src/web.rs b/apps/wordcraft-web/src/web.rs
+--- a/apps/wordcraft-web/src/web.rs
++++ b/apps/wordcraft-web/src/web.rs
+@@ -85,7 +85,7 @@
+                     }
+                     let lang = wordcraft_ui_egui::i18n::Lang::from_pref(&settings.lock().get().language);
+                     let spec = InstallSpec::new(craft::host::target::ShellInfo::current(), Arc::new(NoWindows))
+-                        .app_id("wordcraft")
++                        .app_id("anemoia-word")
+                         .system(SystemReader::start(waker(&ctx)))
+                         .clipboard(Clipboard::new(event_clipboard));
+                     if let Err(e) = embed::install(&ctx, spec, &wordcraft_ui_egui::ui_fonts(lang)) {
+@@ -165,7 +165,7 @@
+         if let Some(el) = document.get_element_by_id(LOADING_ID) {
+             match result {
+                 Ok(()) => el.remove(),
+-                Err(e) => el.set_inner_html(&format!("<p>WordCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
++                Err(e) => el.set_inner_html(&format!("<p>Anemoia Word failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+             }
+         }
+     });
+@@ -432,7 +432,7 @@
+ }
+ 
+ /// The `localStorage` key of the Normal template (#4237): the `Normal.dotx` bytes, base64.
+-const NORMAL_KEY: &str = "wordcraft.normal";
++const NORMAL_KEY: &str = "anemoia-word.normal";
+ 
+ /// The Normal template in `localStorage` under [`NORMAL_KEY`], apart from the preferences so a
+ /// damaged or oversized template never costs them. `localStorage` writes a value whole.
+diff --git a/apps/wordcraft-web/src/web/font_store.rs b/apps/wordcraft-web/src/web/font_store.rs
+--- a/apps/wordcraft-web/src/web/font_store.rs
++++ b/apps/wordcraft-web/src/web/font_store.rs
+@@ -7,7 +7,7 @@
+ use wasm_bindgen::closure::Closure;
+ use web_sys::{IdbDatabase, IdbRequest, IdbTransactionMode};
+ 
+-const DB_NAME: &str = "wordcraft";
++const DB_NAME: &str = "anemoia-word";
+ const STORE: &str = "fonts";
+ 
+ fn js(e: JsValue) -> String {
+diff --git a/packaging/web/README.md b/packaging/web/README.md
+--- a/packaging/web/README.md
++++ b/packaging/web/README.md
+@@ -1,7 +1,7 @@
+-# Hosting WordCraft for the web
++# Hosting Anemoia Word for the web
+ 
+-`wordcraft-web-<version>.zip` (from the GitHub release, or `packaging/web/package.sh`) holds a
+-static site in `wordcraft-web-<version>/`:
++`anemoia-word-web-<version>.zip` (from `packaging/web/package.sh`) holds a
++static site in `anemoia-word-web-<version>/`:
+ 
+ | File | What it is |
+ |---|---|
+diff --git a/packaging/web/package.sh b/packaging/web/package.sh
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/wordcraft-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-word-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: trunk (brew install trunk / cargo install trunk --locked) and the wasm32-unknown-unknown
+-# target. The zip holds a self-contained static site in wordcraft-web-<version>/ that works
++# target. The zip holds a self-contained static site in anemoia-word-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ set -euo pipefail
+ # shellcheck source=../env.sh
+@@ -24,7 +24,7 @@
+   exit 1
+ fi
+ 
+-NAME="wordcraft-web-$VERSION"
++NAME="anemoia-word-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME"

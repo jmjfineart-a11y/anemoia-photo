@@ -1,0 +1,55 @@
+diff --git a/packaging/web/index.html b/packaging/web/index.html
+--- a/packaging/web/index.html
++++ b/packaging/web/index.html
+@@ -7,10 +7,12 @@
+     <meta charset="utf-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <meta name="color-scheme" content="dark">
+-    <title>AniCraft</title>
+-    <link rel="icon" href="anicraft.png">
++    <title>Anemoia Animate</title>
++    <meta name="application-name" content="Anemoia Animate">
++    <meta name="theme-color" content="#222628">
++    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23222628%22/%3E%3Cpath%20d%3D%22M14%2048%2032%2012%2050%2048h-8l-10-22-10%2022z%22%20fill%3D%22%23a1e2e0%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%224%22%20fill%3D%22%23f3a33a%22/%3E%3C/svg%3E">
+     <style>
+-      html, body { margin: 0; height: 100%; overflow: hidden; background: #131316; }
++      html, body { margin: 0; height: 100%; overflow: hidden; background: #222628; }
+       canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+       #anicraft_loading {
+         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+@@ -20,14 +22,14 @@
+   </head>
+   <body>
+     <canvas id="anicraft_canvas"></canvas>
+-    <div id="anicraft_loading">Loading AniCraft…</div>
+-    <noscript>AniCraft needs JavaScript and WebAssembly.</noscript>
++    <div id="anicraft_loading">Loading Anemoia Animate…</div>
++    <noscript>Anemoia Animate needs JavaScript and WebAssembly.</noscript>
+     <script type="module">
+       import init from "./anicraft.js";
+       // init() loads anicraft_bg.wasm and runs the program's main, which starts the editor.
+       init().catch((e) => {
+         console.error(e);
+-        document.getElementById("anicraft_loading").textContent = "AniCraft could not start in this browser: " + e;
++        document.getElementById("anicraft_loading").textContent = "Anemoia Animate could not start in this browser: " + e;
+       });
+     </script>
+   </body>
+diff --git a/src/web.rs b/src/web.rs
+--- a/src/web.rs
++++ b/src/web.rs
+@@ -24,11 +24,11 @@
+ use wasm_bindgen::prelude::*;
+ 
+ /// Where the preferences are kept.
+-pub const PREFS_KEY: &str = "anicraft.prefs";
++pub const PREFS_KEY: &str = "anemoia.animate.prefs";
+ /// Recovery copies: `<prefix><session>.doc` (the document) and `.meta` (its description).
+-const RECOVERY_PREFIX: &str = "anicraft.recovery.";
++const RECOVERY_PREFIX: &str = "anemoia.animate.recovery.";
+ /// Each open tab's Web Lock: this prefix and its session id.
+-const LOCK_PREFIX: &str = "anicraft-session-";
++const LOCK_PREFIX: &str = "anemoia-animate-session-";
+ /// The page's canvas and loading message (packaging/web/index.html).
+ const CANVAS_ID: &str = "anicraft_canvas";
+ const LOADING_ID: &str = "anicraft_loading";

@@ -1,0 +1,74 @@
+diff --git a/apps/materialcraft-web/index.html b/apps/materialcraft-web/index.html
+--- a/apps/materialcraft-web/index.html
++++ b/apps/materialcraft-web/index.html
+@@ -4,28 +4,31 @@
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+   <meta name="color-scheme" content="dark">
+-  <title>MaterialCraft</title>
++  <title>Anemoia Material</title>
++    <meta name="application-name" content="Anemoia Material">
++    <meta name="theme-color" content="#222628">
++    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23222628%22/%3E%3Cpath%20d%3D%22M14%2048%2032%2012%2050%2048h-8l-10-22-10%2022z%22%20fill%3D%22%23a1e2e0%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%224%22%20fill%3D%22%23f3a33a%22/%3E%3C/svg%3E">
+   <link data-trunk rel="rust" data-bin="materialcraft-web" data-cargo-profile="wasm-release" data-wasm-opt="z" data-compression-algorithm="gzip" data-compression-level="best" data-weak-refs />
+   <!-- The SBS library's bitmaps ship beside the wasm: embedded, they push it past Cloudflare Pages' 25 MiB file cap -->
+   <link data-trunk rel="copy-dir" href="../../assets/sbs/resources" data-target-path="sbs/resources" />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #1c1c1c; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #222628; }
+     /* Touch and pen strokes paint and orbit; the browser must not scroll, zoom or select. */
+     #materialcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none;
+       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+     #materialcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      gap: 12px; padding: 0 16px; text-align: center; color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; background: #1c1c1c; }
++      gap: 12px; padding: 0 16px; text-align: center; color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; background: #222628; }
+     #materialcraft_loading h1 { margin: 0; color: #f2f2f2; font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
+     #materialcraft_loading p { margin: 0; max-width: 420px; line-height: 1.5; }
+     #materialcraft_loading a { color: #e0e0e0; pointer-events: auto; }
+     /* Indeterminate while the WebAssembly downloads (the page has no script to measure it); the
+        app sets its value through the startup steps once it runs. */
+-    #materialcraft_progress { width: min(280px, 70vw); height: 4px; border: 0; border-radius: 2px; background: #333; color: #178a9c; accent-color: #178a9c; }
++    #materialcraft_progress { width: min(280px, 70vw); height: 4px; border: 0; border-radius: 2px; background: #333; color: #a1e2e0; accent-color: #a1e2e0; }
+     #materialcraft_progress::-webkit-progress-bar { background: #333; border-radius: 2px; }
+-    #materialcraft_progress::-webkit-progress-value { background: #178a9c; border-radius: 2px; }
+-    #materialcraft_progress::-moz-progress-bar { background: #178a9c; border-radius: 2px; }
++    #materialcraft_progress::-webkit-progress-value { background: #a1e2e0; border-radius: 2px; }
++    #materialcraft_progress::-moz-progress-bar { background: #a1e2e0; border-radius: 2px; }
+     /* Styled progress bars lose the native "busy" animation: a sweep stands in while downloading. */
+-    #materialcraft_progress:indeterminate { background: linear-gradient(90deg, #333 0%, #178a9c 50%, #333 100%) 0 0 / 300% 100%;
++    #materialcraft_progress:indeterminate { background: linear-gradient(90deg, #333 0%, #a1e2e0 50%, #333 100%) 0 0 / 300% 100%;
+       animation: materialcraft-busy 1.4s linear infinite; }
+     #materialcraft_progress:indeterminate::-webkit-progress-bar { background: transparent; }
+     #materialcraft_progress:indeterminate::-moz-progress-bar { background: transparent; }
+@@ -40,10 +43,10 @@
+ <body>
+   <canvas id="materialcraft_canvas"></canvas>
+   <div id="materialcraft_loading" role="status" aria-live="polite">
+-    <h1>MaterialCraft</h1>
+-    <progress id="materialcraft_progress" max="1" aria-label="Loading MaterialCraft"></progress>
++    <h1>Anemoia Material</h1>
++    <progress id="materialcraft_progress" max="1" aria-label="Loading Anemoia Material"></progress>
+     <p id="materialcraft_status">Downloading&hellip;</p>
+-    <p id="materialcraft_stalled">This is taking longer than usual. If MaterialCraft doesn't start, its files may have failed to
++    <p id="materialcraft_stalled">This is taking longer than usual. If Anemoia Material doesn't start, its files may have failed to
+       download or come from a different version of this page. <a href="">Reload</a> to try again; the browser
+       console lists what failed.</p>
+   </div>
+diff --git a/crates/ui-egui/src/material_craft_app.rs b/crates/ui-egui/src/material_craft_app.rs
+--- a/crates/ui-egui/src/material_craft_app.rs
++++ b/crates/ui-egui/src/material_craft_app.rs
+@@ -32,12 +32,10 @@
+ }
+ 
+ impl StartOptions {
+-    /// The browser build's options: the settings live in localStorage under the `materialcraft/` key prefix, and
+-    /// eframe's `"ui"` item is imported once. `Location::Auto` resolves to memory in a browser, which saves nothing.
++    /// The browser stores settings in its own namespace and never imports upstream localStorage.
+     pub fn browser() -> Self {
+         StartOptions {
+-            settings: craft_settings::Location::Dir(std::path::PathBuf::from("materialcraft")),
+-            legacy_settings: Some(std::path::PathBuf::from("ui")),
++            settings: craft_settings::Location::Dir(std::path::PathBuf::from("anemoia-material")),
+             ..Default::default()
+         }
+     }

@@ -1,0 +1,150 @@
+diff --git a/apps/vectorcraft-web/index.html b/apps/vectorcraft-web/index.html
+--- a/apps/vectorcraft-web/index.html
++++ b/apps/vectorcraft-web/index.html
+@@ -5,23 +5,19 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+   <meta name="apple-mobile-web-app-capable" content="yes">
+   <meta name="mobile-web-app-capable" content="yes">
+-  <meta name="apple-mobile-web-app-title" content="VectorCraft">
++  <meta name="apple-mobile-web-app-title" content="Anemoia Vector">
+   <meta name="apple-mobile-web-app-status-bar-style" content="black">
+-  <meta name="theme-color" content="#262626">
+-  <title>VectorCraft</title>
+-  <!-- Tab and home-screen icons: copied from assets/app-icon (one folder per size, the PNG names are equal). -->
+-  <link data-trunk rel="copy-file" href="../../assets/app-icon/hicolor/scalable/apps/ai.storyteller.vectorcraft.svg" data-target-path="icons" />
+-  <link data-trunk rel="copy-file" href="../../assets/app-icon/hicolor/32x32/apps/ai.storyteller.vectorcraft.png" data-target-path="icons/32" />
+-  <link data-trunk rel="copy-file" href="../../assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png" data-target-path="icons/256" />
+-  <link rel="icon" type="image/svg+xml" href="icons/ai.storyteller.vectorcraft.svg">
+-  <link rel="icon" type="image/png" sizes="32x32" href="icons/32/ai.storyteller.vectorcraft.png">
+-  <link rel="apple-touch-icon" href="icons/256/ai.storyteller.vectorcraft.png">
++  <meta name="theme-color" content="#24282a">
++  <title>Anemoia Vector</title>
++  <link data-trunk rel="icon" href="../../assets/app-icon/anemoia-vector.png" />
++  <link data-trunk rel="copy-file" href="../../assets/app-icon/anemoia-vector.png" data-target-path="icons" />
++  <link rel="apple-touch-icon" href="icons/anemoia-vector.png">
+   <link data-trunk rel="rust" data-bin="vectorcraft-web" data-wasm-opt="z" data-weak-refs />
+   <!-- The plug-in worker: checks plug-ins being installed and runs filters off the page (apps/vectorcraft-plugin-worker). -->
+   <link data-trunk rel="rust" href="../vectorcraft-plugin-worker/Cargo.toml" data-bin="vectorcraft-plugin-worker" data-type="worker" data-loader-shim data-wasm-opt="z" />
+   <style>
+     /* iPad: no page scroll, bounce, pinch zoom, text selection or callout; the app takes the gestures. */
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #262626;
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #24282a;
+       overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+       -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+     /* Inside the safe areas (notch, home indicator) of a full-screen app. */
+@@ -31,11 +27,11 @@
+       height: calc(100% - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+       display: block; touch-action: none; }
+     #vectorcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; }
++      color: #a1e2e0; font: 14px system-ui, sans-serif; pointer-events: none; }
+   </style>
+ </head>
+ <body>
+   <canvas id="vectorcraft_canvas"></canvas>
+-  <div id="vectorcraft_loading">Loading VectorCraft&hellip;</div>
++  <div id="vectorcraft_loading">Loading Anemoia Vector&hellip;</div>
+ </body>
+ </html>
+diff --git a/apps/vectorcraft-web/src/api.rs b/apps/vectorcraft-web/src/api.rs
+--- a/apps/vectorcraft-web/src/api.rs
++++ b/apps/vectorcraft-web/src/api.rs
+@@ -128,7 +128,7 @@
+     let dispatch = req.dispatch.clone();
+     let sent = TX.with(|t| t.borrow().as_ref().is_some_and(|tx| tx.send(req).is_ok()));
+     if !sent {
+-        return Box::pin(async { json!({"ok": false, "error": "VectorCraft is not running yet"}) });
++        return Box::pin(async { json!({"ok": false, "error": "Anemoia Vector is not running yet"}) });
+     }
+     repaint();
+     let mut waiting = Waiting { reply: rx, dispatch, answered: false };
+diff --git a/apps/vectorcraft-web/src/web.rs b/apps/vectorcraft-web/src/web.rs
+--- a/apps/vectorcraft-web/src/web.rs
++++ b/apps/vectorcraft-web/src/web.rs
+@@ -152,7 +152,7 @@
+                     BrowserFiles::new(move || ctx.request_repaint())
+                 };
+                 // The web saves no preferences: the host keeps its default in-memory sections.
+-                craft::host::Host::builder(AppInfo { id: "vectorcraft", name: "VectorCraft", version: env!("CARGO_PKG_VERSION") })
++                craft::host::Host::builder(AppInfo { id: "anemoia-vector", name: "Anemoia Vector", version: env!("CARGO_PKG_VERSION") })
+                     // PLAN: assumed `vectorcraft_ui_egui::i18n::shared() -> Arc<I18n>`
+                     .i18n(i18n::shared())
+                     .jobs(Arc::new(InlineJobs))
+@@ -191,7 +191,7 @@
+                 el.remove();
+             }
+         }
+-        (Err(e), None) => notice(&[&format!("VectorCraft failed to start: {}", js_err(e)), "A browser with WebGPU or WebGL2 is required."]),
++        (Err(e), None) => notice(&[&format!("Anemoia Vector failed to start: {}", js_err(e)), "A browser with WebGPU or WebGL2 is required."]),
+         (Err(e), Some(kept)) => {
+             log::error!("vectorcraft-web: couldn't restart the graphics: {}", js_err(e));
+             give_up(slot.borrow_mut().take(), kept);
+@@ -221,7 +221,7 @@
+     }
+     i18n::set_system_locales(tags.as_slice());
+     if let Some(el) = element(LOADING_ID) {
+-        el.set_text_content(Some(i18n::message(i18n::system_lang(), "Loading VectorCraft…").as_str()));
++        el.set_text_content(Some(i18n::message(i18n::system_lang(), "Loading Anemoia Vector…").as_str()));
+     }
+ }
+ 
+@@ -485,7 +485,7 @@
+     locks: Option<WebLocks>,
+ }
+ 
+-const RECOVERY_PREFIX: &str = "vectorcraft-recovery/";
++const RECOVERY_PREFIX: &str = "anemoia-vector-recovery/";
+ 
+ fn js_err(e: wasm_bindgen::JsValue) -> String {
+     format!("{e:?}")
+diff --git a/crates/ui-egui/src/canvas/home.rs b/crates/ui-egui/src/canvas/home.rs
+--- a/crates/ui-egui/src/canvas/home.rs
++++ b/crates/ui-egui/src/canvas/home.rs
+@@ -58,7 +58,7 @@
+     // Learn follows the presets, which stand right under New and Open as in production 0.24.1.
+     let start = StartScreen::new(Bind::bound(&mut app.ui.home_view), Bind::bound(&mut app.ui.home_sort), &recent)
+         .layout(StartLayout::Column)
+-        .title(tl!("Welcome to VectorCraft"))
++        .title(if cfg!(target_arch = "wasm32") { tl!("Welcome to Anemoia Vector") } else { tl!("Welcome to VectorCraft") })
+         .subtitle(tl!("Vector illustration — fast, open, scriptable."))
+         .new_label(tl!("New file"))
+         .open_label(tl!("Open"))
+diff --git a/packaging/web/README.md b/packaging/web/README.md
+--- a/packaging/web/README.md
++++ b/packaging/web/README.md
+@@ -1,7 +1,7 @@
+-# Hosting VectorCraft for the web
++# Hosting Anemoia Vector for the web
+ 
+-`vectorcraft-web-<version>.zip` (from the GitHub release, or `packaging/web/package.sh`) holds a
+-static site in `vectorcraft-web-<version>/`:
++`anemoia-vector-web-<version>.zip` (from `packaging/web/package.sh`) holds a
++static site in `anemoia-vector-web-<version>/`:
+ 
+ | File | What it is |
+ |---|---|
+diff --git a/packaging/web/package.sh b/packaging/web/package.sh
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/vectorcraft-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-vector-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: trunk (brew install trunk / cargo install trunk --locked) and the wasm32-unknown-unknown
+-# target. The zip holds a self-contained static site in vectorcraft-web-<version>/ that works
++# target. The zip holds a self-contained static site in anemoia-vector-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ set -euo pipefail
+ # shellcheck source=../env.sh
+@@ -24,7 +24,7 @@
+   exit 1
+ fi
+ 
+-NAME="vectorcraft-web-$VERSION"
++NAME="anemoia-vector-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME"

@@ -1,0 +1,185 @@
+diff --git a/apps/effectcraft-web/js/host.js b/apps/effectcraft-web/js/host.js
+index c8e91a2..b534e3e 100644
+--- a/apps/effectcraft-web/js/host.js
++++ b/apps/effectcraft-web/js/host.js
+@@ -26,8 +26,8 @@ export function installCanvasShortcuts(canvas) {
+ 
+ // ------------------------------------------------------------------ storage
+ 
+-const DIR = "effectcraft";
+-const DB = "effectcraft";
++const DIR = "anemoia-effect";
++const DB = "anemoia-effect";
+ const STORE = "entries";
+ let backend = null;
+ 
+@@ -452,13 +452,13 @@ export function frameWorkerStart(base, onMessage, gpu) {
+ // ------------------------------------------------------------------ disk cache (OPFS)
+ 
+ // The disk cache (src/diskcache.rs): one file per frame under
+-// effectcraft-cache/v1/frames/<32 hex>.ecc and one per layer buffer under
+-// effectcraft-cache/v1/layers/<32 hex>.ecc in the Origin Private File System (entry names with a
++// anemoia-effect-cache/v1/frames/<32 hex>.ecc and one per layer buffer under
++// anemoia-effect-cache/v1/layers/<32 hex>.ecc in the Origin Private File System (entry names with a
+ // `layers/` prefix are layer buffers). Frame workers write them with synchronous access handles
+ // (a temporary file moved into place, so a reader never sees a partial entry; every entry also
+ // ends in a checksum) and read the layer buffers they prefetch; the page lists, reads and
+ // deletes.
+-const CACHE_ROOT = "effectcraft-cache";
++const CACHE_ROOT = "anemoia-effect-cache";
+ const CACHE_KINDS = ["frames", "layers", "mattes"];
+ const cacheDirHandles = {};
+ 
+@@ -576,7 +576,7 @@ export function frameWorkerPost(index, msg, transfer) {
+ // "name/sub/file" → FileSystemFileHandle}. Their handles are remembered in IndexedDB so the
+ // folders come back on the next visit (once the browser grants access again).
+ const folders = new Map();
+-const HANDLES_DB = "effectcraft-handles";
++const HANDLES_DB = "anemoia-effect-handles";
+ const MAX_ENTRIES = 20000;
+ 
+ async function handlesDb() {
+@@ -622,7 +622,7 @@ export function browseCanPickFolder() {
+ 
+ /// Ask for a folder; resolves with {name, entries: [{path, dir, size, modified}]}.
+ export async function browsePickFolder() {
+-  const handle = await self.showDirectoryPicker({ id: "effectcraft-media", mode: "read" });
++  const handle = await self.showDirectoryPicker({ id: "anemoia-effect-media", mode: "read" });
+   return openFolder(handle, true);
+ }
+ 
+diff --git a/apps/effectcraft-web/web/index.html b/apps/effectcraft-web/web/index.html
+index 8504900..fbf0722 100644
+--- a/apps/effectcraft-web/web/index.html
++++ b/apps/effectcraft-web/web/index.html
+@@ -4,18 +4,18 @@
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <meta name="color-scheme" content="dark">
+-  <meta name="theme-color" content="#1b1c1f">
+-  <meta name="description" content="EffectCraft: motion graphics and visual effects in the browser">
+-  <title>EffectCraft</title>
++  <meta name="theme-color" content="#25262a">
++  <meta name="description" content="Anemoia Effect: motion graphics and visual effects in the browser">
++  <title>Anemoia Effect</title>
+   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+   <link rel="manifest" href="manifest.webmanifest">
+   <link rel="apple-touch-icon" href="icon-256.png">
+   <style>
+-    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1c1f; }
++    html, body { margin: 0; height: 100%; overflow: hidden; background: #25262a; }
+     canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+     #loading {
+       position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px;
+-      align-items: center; justify-content: center; color: #c9c9cc;
++      align-items: center; justify-content: center; color: #f1f0eb;
+       font: 14px/1.4 system-ui, sans-serif; pointer-events: none;
+     }
+     #loading img { width: 56px; height: 56px; }
+@@ -34,14 +34,14 @@
+       background: #232323; color: #e3e3e3; font: inherit; cursor: pointer;
+     }
+     #device-lost button:hover { background: #303030; }
+-    #device-lost button:last-child { background: #2d8ceb; border-color: #2d8ceb; }
+-    #device-lost button:last-child:hover { background: #4aa0f5; }
++    #device-lost button:last-child { background: #a1e2e0; border-color: #a1e2e0; color: #25262a; }
++    #device-lost button:last-child:hover { background: #f3a33a; }
+     #device-lost button:disabled { opacity: 0.6; cursor: default; }
+   </style>
+ </head>
+ <body>
+-  <canvas id="effectcraft_canvas"></canvas>
+-  <div id="loading"><img src="favicon.svg" alt=""><div id="status">Loading EffectCraft…</div></div>
++  <canvas id="effectcraft_canvas" aria-label="Anemoia Effect editor"></canvas>
++  <div id="loading"><img src="favicon.svg" alt=""><div id="status">Loading Anemoia Effect…</div></div>
+   <script type="module">
+     import init, * as ec from "./effectcraft_web.js";
+     const t0 = performance.now();
+@@ -114,7 +114,7 @@
+       window.effectcraftLoad.readyMs = performance.now() - t0;
+     } catch (e) {
+       const s = document.getElementById("status");
+-      if (s) { s.className = "err"; s.textContent = "EffectCraft failed to start:\n" + (e && e.stack || e); }
++      if (s) { s.className = "err"; s.textContent = "Anemoia Effect failed to start:\n" + (e && e.stack || e); }
+       window.effectcraftLoad.error = String(e);
+       throw e;
+     }
+diff --git a/apps/effectcraft-web/web/manifest.webmanifest b/apps/effectcraft-web/web/manifest.webmanifest
+index 4813e7e..585b603 100644
+--- a/apps/effectcraft-web/web/manifest.webmanifest
++++ b/apps/effectcraft-web/web/manifest.webmanifest
+@@ -1,13 +1,13 @@
+ {
+-  "name": "EffectCraft",
+-  "short_name": "EffectCraft",
++  "name": "Anemoia Effect",
++  "short_name": "Anemoia Effect",
+   "description": "Motion graphics and visual effects compositor, in the browser",
+   "id": "./",
+   "start_url": "./",
+   "scope": "./",
+   "display": "standalone",
+-  "background_color": "#1b1c1f",
+-  "theme_color": "#1b1c1f",
++  "background_color": "#25262a",
++  "theme_color": "#25262a",
+   "categories": ["graphics", "photo", "productivity"],
+   "icons": [
+     { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+diff --git a/apps/effectcraft-web/web/sw.js b/apps/effectcraft-web/web/sw.js
+index 8f48a93..568b688 100644
+--- a/apps/effectcraft-web/web/sw.js
++++ b/apps/effectcraft-web/web/sw.js
+@@ -7,7 +7,8 @@
+ // except the config file, which must stay live.
+ const VERSION = "__EC_VERSION__";
+ const FILES = __EC_FILES__;
+-const CACHE = `effectcraft-${VERSION}`;
++const CACHE_PREFIX = `anemoia-effect:${self.registration.scope}:`;
++const CACHE = `${CACHE_PREFIX}${VERSION}`;
+ 
+ self.addEventListener("install", (event) => {
+   event.waitUntil(
+@@ -22,7 +23,7 @@ self.addEventListener("activate", (event) => {
+   event.waitUntil(
+     caches
+       .keys()
+-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("effectcraft-") && k !== CACHE).map((k) => caches.delete(k))))
++      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
+       .then(() => self.clients.claim()),
+   );
+ });
+diff --git a/packaging/web/package.sh b/packaging/web/package.sh
+index dc3aaa9..a8e9259 100755
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/effectcraft-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-effect-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: the wasm32-unknown-unknown target and the wasm-bindgen CLI at the version in Cargo.lock;
+-# `cargo xtask web` builds it. The zip holds a self-contained static site in effectcraft-web-<version>/ that works
++# `cargo xtask web` builds it. The zip holds a self-contained static site in anemoia-effect-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ set -euo pipefail
+ # shellcheck source=../env.sh
+@@ -31,7 +31,7 @@ if grep -Eq '(src|href)="/[^/]' "$SITE/index.html"; then
+   exit 1
+ fi
+ 
+-NAME="effectcraft-web-$VERSION"
++NAME="anemoia-effect-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME"
+@@ -40,6 +40,7 @@ cp -R "$SITE/." "$WORK/$NAME/"
+ cp "$HERE/_headers" "$HERE/.htaccess" "$WORK/$NAME/"
+ cp "$HERE/README.md" "$WORK/$NAME/HOSTING.md"
+ copy_docs "$WORK/$NAME"
++if [[ -f "$ROOT/ATTRIBUTION.md" ]]; then cp "$ROOT/ATTRIBUTION.md" "$WORK/$NAME/"; fi
+ rm -f "$DIST/$NAME.zip"
+ (cd "$WORK" && zip -qr9 "$DIST/$NAME.zip" "$NAME")
+ echo "wrote $DIST/$NAME.zip"

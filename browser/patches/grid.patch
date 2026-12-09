@@ -1,0 +1,94 @@
+diff --git a/apps/gridcraft-web/index.html b/apps/gridcraft-web/index.html
+--- a/apps/gridcraft-web/index.html
++++ b/apps/gridcraft-web/index.html
+@@ -3,18 +3,18 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+-  <title>GridCraft</title>
+-  <link data-trunk rel="icon" href="../../assets/app-icon/gridcraft.ico" />
++  <title>Anemoia Grid</title>
++  <link data-trunk rel="icon" href="../../assets/app-icon/anemoia-grid.png" />
+   <link data-trunk rel="rust" data-bin="gridcraft-web" data-wasm-opt="z" data-weak-refs />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f3f3f3; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f2f5f4; }
+     #gridcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+     #gridcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      color: #555; font: 14px system-ui, sans-serif; pointer-events: none; }
++      color: #21635f; font: 14px system-ui, sans-serif; pointer-events: none; }
+   </style>
+ </head>
+ <body>
+   <canvas id="gridcraft_canvas"></canvas>
+-  <div id="gridcraft_loading">Loading GridCraft&hellip;</div>
++  <div id="gridcraft_loading">Loading Anemoia Grid&hellip;</div>
+ </body>
+ </html>
+diff --git a/apps/gridcraft-web/src/prefs.rs b/apps/gridcraft-web/src/prefs.rs
+--- a/apps/gridcraft-web/src/prefs.rs
++++ b/apps/gridcraft-web/src/prefs.rs
+@@ -6,9 +6,9 @@
+ use gridcraft_ui_egui::SheetApp;
+ 
+ /// The `localStorage` key for the desktop's `ui.json`.
+-pub const UI_KEY: &str = "gridcraft.ui";
++pub const UI_KEY: &str = "anemoia-grid.ui";
+ /// The `localStorage` key for the desktop's `prefs.json`.
+-pub const PREFS_KEY: &str = "gridcraft.prefs";
++pub const PREFS_KEY: &str = "anemoia-grid.prefs";
+ /// Largest stored value read back (`localStorage` holds about 5 MB per site).
+ const MAX_STORED: usize = 1 << 20;
+ 
+diff --git a/apps/gridcraft-web/src/web.rs b/apps/gridcraft-web/src/web.rs
+--- a/apps/gridcraft-web/src/web.rs
++++ b/apps/gridcraft-web/src/web.rs
+@@ -111,7 +111,7 @@
+         if let Some(el) = document.get_element_by_id(LOADING_ID) {
+             match result {
+                 Ok(()) => el.remove(),
+-                Err(e) => el.set_inner_html(&format!("<p>GridCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
++                Err(e) => el.set_inner_html(&format!("<p>Anemoia Grid failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+             }
+         }
+     });
+diff --git a/packaging/web/README.md b/packaging/web/README.md
+--- a/packaging/web/README.md
++++ b/packaging/web/README.md
+@@ -1,8 +1,8 @@
+-# Hosting GridCraft for the web
++# Hosting Anemoia Grid for the web
+ 
+ 
+-`gridcraft-web-<version>.zip` (from the GitHub release, or `packaging/web/package.sh`) holds a
+-static site in `gridcraft-web-<version>/`:
++`anemoia-grid-web-<version>.zip` (from `packaging/web/package.sh`) holds a
++static site in `anemoia-grid-web-<version>/`:
+ 
+ | File | What it is |
+ |---|---|
+diff --git a/packaging/web/package.sh b/packaging/web/package.sh
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/gridcraft-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-grid-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: trunk (brew install trunk / cargo install trunk --locked) and the wasm32-unknown-unknown
+-# target. The zip holds a self-contained static site in gridcraft-web-<version>/ that works
++# target. The zip holds a self-contained static site in anemoia-grid-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ set -euo pipefail
+ # shellcheck source=../env.sh
+@@ -27,7 +27,7 @@
+   exit 1
+ fi
+ 
+-NAME="gridcraft-web-$VERSION"
++NAME="anemoia-grid-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME"

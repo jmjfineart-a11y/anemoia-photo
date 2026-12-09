@@ -1,0 +1,77 @@
+diff --git a/apps/soundcraft-web/index.html b/apps/soundcraft-web/index.html
+index 124e0b7..db3dcb1 100644
+--- a/apps/soundcraft-web/index.html
++++ b/apps/soundcraft-web/index.html
+@@ -3,18 +3,20 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+-  <title>SoundCraft</title>
++  <meta name="theme-color" content="#25262a">
++  <meta name="description" content="Anemoia Sound: multitrack audio editing in the browser">
++  <title>Anemoia Sound</title>
+   <link data-trunk rel="icon" type="image/png" href="../../assets/app-icon/hicolor/64x64/apps/ai.storyteller.soundcraft.png" />
+   <link data-trunk rel="rust" data-bin="soundcraft-web" data-wasm-opt="z" data-weak-refs />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1e1f22; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #25262a; }
+     #soundcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+     #soundcraft_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; }
++      color: #f1f0eb; font: 14px system-ui, sans-serif; pointer-events: none; }
+   </style>
+ </head>
+ <body>
+-  <canvas id="soundcraft_canvas"></canvas>
++  <canvas id="soundcraft_canvas" aria-label="Anemoia Sound editor"></canvas>
+   <script>
+     // cpal (wasm) builds the output stream at startup, before any user gesture, so the
+     // WebAudio AudioContext stays 'suspended': no audio is heard and the transport clock
+@@ -36,6 +38,6 @@
+       });
+     })();
+   </script>
+-  <div id="soundcraft_loading">Loading SoundCraft&hellip;</div>
++  <div id="soundcraft_loading">Loading Anemoia Sound&hellip;</div>
+ </body>
+ </html>
+diff --git a/apps/soundcraft-web/src/web.rs b/apps/soundcraft-web/src/web.rs
+index 5bf350e..7d60f13 100644
+--- a/apps/soundcraft-web/src/web.rs
++++ b/apps/soundcraft-web/src/web.rs
+@@ -25,7 +25,8 @@ pub fn start() {
+     wasm_bindgen_futures::spawn_local(async {
+         let _language = localization::enter(browser_language());
+         if let Some(el) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id(LOADING_ID)) {
+-            el.set_text_content(Some(localization::text("Loading SoundCraft…")));
++            let loading = localization::text("Loading SoundCraft…").replace("SoundCraft", "Anemoia Sound");
++            el.set_text_content(Some(&loading));
+         }
+         let Some(document) = web_sys::window().and_then(|w| w.document()) else {
+             log::error!("no document");
+diff --git a/packaging/web/package.sh b/packaging/web/package.sh
+index 5038508..ea3da22 100755
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/soundcraft-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-sound-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: trunk (brew install trunk / cargo install trunk --locked) and the wasm32-unknown-unknown
+-# target. The zip holds a self-contained static site in soundcraft-web-<version>/ that works
++# target. The zip holds a self-contained static site in anemoia-sound-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ set -euo pipefail
+ # shellcheck source=../env.sh
+@@ -24,7 +24,7 @@ if grep -Eq '(src|href)="/[^/]' "$SITE/index.html"; then
+   exit 1
+ fi
+ 
+-NAME="soundcraft-web-$VERSION"
++NAME="anemoia-sound-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME"

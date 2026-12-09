@@ -1,0 +1,67 @@
+diff --git a/apps/craft-anything-web/index.html b/apps/craft-anything-web/index.html
+index 235f8a3..abb255b 100644
+--- a/apps/craft-anything-web/index.html
++++ b/apps/craft-anything-web/index.html
+@@ -3,21 +3,23 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+-  <title>Craft Anything</title>
++  <meta name="theme-color" content="#25262a">
++  <meta name="description" content="Anemoia Anything: local file viewer in the browser">
++  <title>Anemoia Anything</title>
+   <link data-trunk rel="rust" data-bin="craft-anything-web" data-cargo-profile="web-release" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int --enable-sign-ext --enable-reference-types --enable-multivalue" data-weak-refs />
+   <link data-trunk rel="copy-file" href="../../assets/fonts/OFL-DMSans.txt" />
+   <style>
+-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0e0e0f; }
++    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #25262a; }
+     #craft_anything_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+     #craft_anything_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-      color: #a9a9b2; font: 14px system-ui, sans-serif; pointer-events: none; }
++      color: #f1f0eb; font: 14px system-ui, sans-serif; pointer-events: none; }
+     #craft_anything_status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+       clip-path: inset(50%); white-space: nowrap; }
+   </style>
+ </head>
+ <body>
+-  <canvas id="craft_anything_canvas" aria-label="Craft Anything file viewer"></canvas>
++  <canvas id="craft_anything_canvas" aria-label="Anemoia Anything file viewer"></canvas>
+   <div id="craft_anything_status" role="status"></div>
+-  <div id="craft_anything_loading">Loading Craft Anything&hellip;</div>
++  <div id="craft_anything_loading">Loading Anemoia Anything&hellip;</div>
+ </body>
+ </html>
+diff --git a/packaging/web/package.sh b/packaging/web/package.sh
+index b54d24a..2fc819b 100755
+--- a/packaging/web/package.sh
++++ b/packaging/web/package.sh
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env bash
+-# Build the browser version and zip it:  $DIST/craft-anything-web-<version>.zip
++# Build the browser version and zip it:  $DIST/anemoia-anything-web-<version>.zip
+ #
+ # Usage: packaging/web/package.sh [--skip-build]
+ #
+ # Needs: trunk (brew install trunk / cargo install trunk --locked) and the wasm32-unknown-unknown
+-# target. The zip holds a self-contained static site in craft-anything-web-<version>/ that works
++# target. The zip holds a self-contained static site in anemoia-anything-web-<version>/ that works
+ # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
+ set -euo pipefail
+ # shellcheck source=../env.sh
+@@ -41,7 +41,7 @@ for wasm in "$SITE"/*.wasm; do
+ done
+ [[ "$WASM_COUNT" -gt 0 ]] || { echo "error: no .wasm in $SITE" >&2; exit 1; }
+ 
+-NAME="craft-anything-web-$VERSION"
++NAME="anemoia-anything-web-$VERSION"
+ WORK="$CARGO_TARGET_DIR/web-package"
+ rm -rf "$WORK"
+ mkdir -p "$WORK/$NAME"
+@@ -50,6 +50,7 @@ cp -R "$SITE/." "$WORK/$NAME/"
+ cp "$HERE/_headers" "$HERE/.htaccess" "$WORK/$NAME/"
+ cp "$HERE/README.md" "$WORK/$NAME/HOSTING.md"
+ copy_docs "$WORK/$NAME"
++if [[ -f "$ROOT/ATTRIBUTION.md" ]]; then cp "$ROOT/ATTRIBUTION.md" "$WORK/$NAME/"; fi
+ rm -f "$DIST/$NAME.zip"
+ (cd "$WORK" && zip -qr9 "$DIST/$NAME.zip" "$NAME")
+ echo "wrote $DIST/$NAME.zip"
