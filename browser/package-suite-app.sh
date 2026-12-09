@@ -33,6 +33,18 @@ case "$app" in
   film|light|effect|ani) ;;
   *) cargo install trunk --version 0.22.2 --locked ;;
 esac
+# Match each upstream release's explicitly enabled web font bundle.
+release=.github/workflows/release.yml
+if [[ -f "$release" ]] && grep -Eq '^[[:space:]]*web-craft-fonts:[[:space:]]*true([[:space:]]|$)' "$release"; then
+  font_ref="$(awk '${1} == "craft-fonts-ref:" {print $2; exit}' "$release")"
+  [[ "$font_ref" =~ ^[a-f0-9]{40}$ ]]
+  fonts="$workspace/anemoia-craft-fonts"
+  git init -q "$fonts"
+  git -C "$fonts" fetch --depth 1 --no-tags https://github.com/storytold/craft-fonts.git "$font_ref"
+  git -C "$fonts" checkout -q --detach FETCH_HEAD
+  [[ "$(git -C "$fonts" rev-parse HEAD)" == "$font_ref" ]]
+  export CRAFT_FONTS_DIR="$fonts" CRAFT_FONTS_REQUIRED=1
+fi
 bash packaging/web/package.sh
 shopt -s nullglob
 zips=("$DIST"/*-web-*.zip)
