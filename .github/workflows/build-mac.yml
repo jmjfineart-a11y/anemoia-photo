@@ -24,7 +24,7 @@ concurrency:
 jobs:
   mac:
     if: "${{ !github.event.repository.private }}"
-    runs-on: ${{ inputs.architecture == 'x86_64' && 'macos-15-intel' || 'macos-15' }}
+    runs-on: ${{ inputs.architecture == 'x86_64' && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 100
     permissions:
       contents: write

@@ -1,1 +1,2 @@
-First Apple Silicon build and synthetic PSD round trip.
+Apple Silicon test on a standard public macos-26 runner.
+No source, test, release visibility or billing change.
