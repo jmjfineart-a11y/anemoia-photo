@@ -50,5 +50,14 @@ shopt -s nullglob
 zips=("$DIST"/*-web-*.zip)
 [[ "${#zips[@]}" -eq 1 ]]
 unzip -tq "${zips[0]}"
-cp "${zips[0]}" "$workspace/Anemoia-$app-Browser.zip"
+out="$workspace/Anemoia-$app-Browser.zip"
+if unzip -Z1 "${zips[0]}" | grep -xE '(\./)?index\.html' >/dev/null; then
+  # Ani and some upstream packages are flat; normalize to the launcher shape.
+  stage="$workspace/wrapper"
+  mkdir -p "$stage/anemoia-$app"
+  unzip -q "${zips[0]}" -d "$stage/anemoia-$app"
+  (cd "$stage" && zip -qr "$out" "anemoia-$app")
+else
+  cp "${zips[0]}" "$out"
+fi
 (cd "$workspace" && sha256sum "Anemoia-$app-Browser.zip" > "Anemoia-$app-Browser.zip.sha256")

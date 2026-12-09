@@ -11,23 +11,22 @@ jobs:
   film:
     if: "${{ !github.event.repository.private }}"
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 95
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: storytold/filmcraft
           ref: b2853f13f27f3bafdaf96666f9c5f121bf98f7df
           persist-credentials: false
           path: upstream-film
-      - name: Fetch and check the exact unpublished Film package
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Rebuild the pinned Anemoia Film package
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP"
-          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/856343139" > Anemoia-film-Browser.zip
-          echo 'ef46cd45c90e04f45c5df10e55c75a17ebedf9a2d8398092282f3573bdbbdb67  Anemoia-film-Browser.zip' | sha256sum -c -
-          unzip -q Anemoia-film-Browser.zip -d film-site
+          bash browser/package-suite-app.sh film
+          unzip -q "$RUNNER_TEMP/Anemoia-film-Browser.zip" -d "$RUNNER_TEMP/film-site"
       - name: Run synthetic import, playback and H.264 export in Chromium
         run: |
           set -euo pipefail
